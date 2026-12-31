@@ -14,7 +14,7 @@ def md5(path):
 def main():
     html = open(IDX, encoding='utf-8').read()
     assets = {}
-    for m in re.finditer(r'(?:src|href)="(assets/[^"?]+)"', html):
+    for m in re.finditer(r'(?:src|href)="(assets/[^"?]+)(?:\?v=[^"]*)?"', html):
         rel = m.group(1)
         p = os.path.join(ROOT, rel)
         if os.path.exists(p):

@@ -62,11 +62,71 @@
     wrap.style.height = '';
   }
 
+
+  /* ---- section rail: the book's printed section headers, in print order ---- */
+  var SECTIONS = [
+    { ar: 'وجبات', en: 'Meals', p: 1 },
+    { ar: 'ساندوتش', en: 'Sandwich', p: 5 },
+    { ar: 'مكرونة', en: 'Pasta', p: 9 },
+    { ar: 'راب', en: 'Wraps', p: 10 },
+    { ar: 'كومبير', en: 'Kumpir', p: 13 },
+    { ar: 'بطاطس', en: 'Fries', p: 17 },
+    { ar: 'اضافات', en: 'Extras', p: 19 }
+  ];
+  var rail = document.getElementById('rail'), railTab = document.getElementById('railTab'), railBody = document.getElementById('railBody');
+  SECTIONS.forEach(function (s) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'rail-item'; b.setAttribute('data-p', s.p);
+    var ar = document.createElement('span'); ar.textContent = s.ar;
+    var en = document.createElement('span'); en.className = 'en'; en.textContent = s.en;
+    b.appendChild(ar); b.appendChild(en);
+    b.addEventListener('click', function () { flipTo(s.p); });
+    railBody.appendChild(b);
+  });
+  function railState() {
+    var at = 0;
+    for (var i = 0; i < SECTIONS.length; i++) if (page >= SECTIONS[i].p) at = i;
+    var items = railBody.children;
+    for (var k = 0; k < items.length; k++) items[k].classList.toggle('on', k === at);
+  }
+  function railOpen(on) {
+    rail.classList.toggle('open', on);
+    railTab.setAttribute('aria-expanded', on ? 'true' : 'false');
+    if (on) showUI();
+  }
+  railTab.addEventListener('click', function () { railOpen(!rail.classList.contains('open')); });
+  document.addEventListener('pointerdown', function (e) {
+    if (rail.classList.contains('open') && !(e.target.closest && e.target.closest('#rail'))) railOpen(false);
+  }, true);
+
+  /* jump to a section with real turns, not a snap: up to six quick turns, then the rest */
+  function onceFlip(cb) {
+    var arr = flip && flip.h && flip.h.flip;
+    if (!arr) { cb(); return; }
+    var fn = function () { var i = arr.indexOf(fn); if (i >= 0) arr.splice(i, 1); cb(); };
+    arr.push(fn);
+  }
+  function flipTo(target) {
+    if (!flip) return;
+    target = Math.max(0, Math.min(COUNT - 1, target));
+    if (target === page) { railOpen(false); return; }
+    var dir = target > page ? 1 : -1, steps = 0, saved = flip.flippingTime;
+    (function step() {
+      if (page === target) { flip.flippingTime = saved; railOpen(false); return; }
+      if (steps >= 6) { flip.flippingTime = saved; go(target); railOpen(false); return; }
+      steps++;
+      flip.flippingTime = steps === 1 ? Math.min(saved, 320) : 190;
+      onceFlip(step);
+      if (dir > 0) flip.flipNext(); else flip.flipPrev();
+    })();
+  }
+  window.__flipTo = flipTo;
   function updateChrome() {
     btnPrev.disabled = page <= 0;
     btnNext.disabled = page >= COUNT - 1;
     counter.textContent = (page + 1) + ' / ' + COUNT;
     if (document.activeElement !== pgInput) pgInput.value = page + 1;
+    if (typeof railState === 'function') railState();
     pgTotal.textContent = '/ ' + COUNT;
   }
 
@@ -107,6 +167,7 @@
       var prevPage = page;
       page = e.data;
       updateChrome();
+      if (rail.classList.contains('open')) railOpen(false);
       if (prevPage !== page) playFlip();
       /* guard: a forward gesture on the last page must not flip backwards */
       if (prevPage === COUNT - 1 && page < prevPage && lastDx < -40 && Date.now() - lastDxT < 1200) {
