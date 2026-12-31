@@ -53,8 +53,12 @@
     this.curl = el('tf-curl', 'position:absolute;top:0;transform-style:preserve-3d;');
     this.slices = [];
 
+    this.foldR = el('tf-fold', 'position:absolute;top:0;opacity:0;pointer-events:none;will-change:opacity,left;');
+    this.foldL = el('tf-fold', 'position:absolute;top:0;opacity:0;pointer-events:none;will-change:opacity,left;');
     this.stage.appendChild(this.under);
     this.stage.appendChild(this.shade);
+    this.stage.appendChild(this.foldL);
+    this.stage.appendChild(this.foldR);
     this.stage.appendChild(this.curl);
     host.appendChild(this.stage);
     this.curl.style.display = 'none';
@@ -74,6 +78,12 @@
     this.underImgs[1].style.width = this.pw + 'px'; this.underImgs[1].style.height = h + 'px';
     this.underImgs[1].style.left = this.pw + 'px';
     this.shade.style.height = h + 'px';
+    this.foldL.style.height = h + 'px';
+    this.foldR.style.height = h + 'px';
+    this.foldL.style.width = '90px';
+    this.foldR.style.width = '110px';
+    this.foldL.style.background = 'linear-gradient(90deg, rgba(20,26,20,0) 0%, rgba(20,26,20,0.42) 100%)';
+    this.foldR.style.background = 'linear-gradient(90deg, rgba(20,26,20,0.46) 0%, rgba(20,26,20,0) 100%)';
     this.curl.style.width = this.pw + 'px';
     this.curl.style.height = h + 'px';
 
@@ -86,13 +96,22 @@
       var box = el('tf-slice', 'position:absolute;left:0;top:0;transform-style:preserve-3d;will-change:transform;transform-origin:0 50%;');
       var f = el('tf-face tf-front', 'position:absolute;left:0;top:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background-repeat:no-repeat;');
       var b = el('tf-face tf-back', 'position:absolute;left:0;top:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;transform:rotateY(180deg);background:linear-gradient(100deg,#fbf7ee,#efe9dc);');
+      var dark = el('tf-tone', 'position:absolute;left:0;top:0;opacity:0;pointer-events:none;background:linear-gradient(180deg, rgba(20,26,20,0.55) 0%, rgba(20,26,20,0.10) 14%, rgba(20,26,20,0.06) 50%, rgba(20,26,20,0.10) 86%, rgba(20,26,20,0.55) 100%);');
+      var lite = el('tf-tone', 'position:absolute;left:0;top:0;opacity:0;pointer-events:none;background:linear-gradient(180deg, rgba(255,253,247,0) 0%, rgba(255,253,247,0.9) 30%, rgba(255,253,247,0.9) 70%, rgba(255,253,247,0) 100%);');
       var bw = (i === n - 1 ? this.pw - i * sw : sw + 1) + 'px';
+      dark.style.width = bw; dark.style.height = h + 'px';
+      lite.style.width = bw; lite.style.height = h + 'px';
+      var dark2 = dark.cloneNode(false), lite2 = lite.cloneNode(false);
+      dark2.style.width = bw; dark2.style.height = h + 'px';
+      lite2.style.width = bw; lite2.style.height = h + 'px';
       box.style.width = bw; box.style.height = h + 'px';
       f.style.width = bw; f.style.height = h + 'px';
       b.style.width = bw; b.style.height = h + 'px';
+      f.appendChild(dark); f.appendChild(lite);
+      b.appendChild(dark2); b.appendChild(lite2);
       box.appendChild(f); box.appendChild(b);
       this.curl.appendChild(box);
-      this.slices.push({ box: box, front: f, back: b });
+      this.slices.push({ box: box, front: f, back: b, dark: dark, lite: lite, dark2: dark2, lite2: lite2 });
     }
     this.N = n;
     this.sliceW = sw;
@@ -214,8 +233,9 @@
     var f = pw * (1 - t);
     var step = sw / R;
     var chord = 2 * R * Math.sin(Math.min(step, Math.PI / 2) / 2) / sw * 1.06;
+    var maxX = 0;
     for (var i = 0; i < this.N; i++) {
-      var s = this.slices[i], x0 = i * sw, d = x0 - f, tf;
+      var sl = this.slices[i], x0 = i * sw, d = x0 - f, tf, dark = 0, lite = 0;
       if (d <= 0) {
         tf = 'translate3d(' + x0.toFixed(2) + 'px,0,0)';
       } else {
@@ -223,8 +243,17 @@
         var X = f + R * Math.sin(th);
         var Z = R * (1 - Math.cos(th));
         tf = 'translate3d(' + X.toFixed(2) + 'px,0,' + Z.toFixed(2) + 'px) rotateY(' + (-th * 180 / Math.PI).toFixed(2) + 'deg) scaleX(' + chord.toFixed(4) + ')';
+        if (X > maxX) maxX = X;
+        /* the roll is lit across its crest and falls into shadow on both flanks */
+        dark = clamp(0.95 * (1 - Math.cos(th)) * 0.5, 0.06, 0.72);
+        var crest = Math.max(0, 1 - Math.abs(th - 1.05) / 0.75);
+        lite = 0.5 * crest * crest;
       }
-      s.box.style.transform = tf;
+      sl.box.style.transform = tf;
+      sl.dark.style.opacity = dark.toFixed(3);
+      sl.lite.style.opacity = lite.toFixed(3);
+      sl.dark2.style.opacity = dark.toFixed(3);
+      sl.lite2.style.opacity = lite.toFixed(3);
     }
 
     /* shadow the roll drops on the page underneath */
@@ -233,7 +262,12 @@
     this.shade.style.left = (sheetLeft + f - band * 0.45).toFixed(1) + 'px';
     this.shade.style.width = band.toFixed(1) + 'px';
     this.shade.style.background = 'linear-gradient(90deg, rgba(20,26,20,0) 0%, rgba(20,26,20,0.34) 55%, rgba(20,26,20,0.12) 100%)';
-    this.shade.style.opacity = (0.85 * mid).toFixed(3);
+    this.shade.style.opacity = (0.55 * mid).toFixed(3);
+    /* shadow the lifted sheet drops on the page underneath, and the contact line at the spine side */
+    this.foldR.style.left = (sheetLeft + maxX - 14).toFixed(1) + 'px';
+    this.foldR.style.opacity = (0.9 * Math.min(1, t * 3)).toFixed(3);
+    this.foldL.style.left = (sheetLeft + f - 78).toFixed(1) + 'px';
+    this.foldL.style.opacity = (0.7 * Math.min(1, t * 3)).toFixed(3);
     void W; void self;
   };
 
