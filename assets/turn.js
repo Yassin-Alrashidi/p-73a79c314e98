@@ -246,7 +246,7 @@
   Turn.prototype.bindPointer = function () {
     var self = this, host = this.host, start = null;
     host.addEventListener('pointerdown', function (e) {
-      if (e.target.closest && e.target.closest('#bar,#sheet,#zoom,.nav')) return;
+      if (e.target.closest && e.target.closest('#bar,#sheet,#zoom')) return;
       if (self.anim) { self.anim.cancelled = true; self.anim = null; }
       start = { x: e.clientX, y: e.clientY, t: Date.now(), dir: 0, moved: false };
       try { host.setPointerCapture(e.pointerId); } catch (err) {}
@@ -257,6 +257,8 @@
       if (!start.moved && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 12) { start = null; return; }
       if (Math.abs(dx) < 3) return;
       start.moved = true;
+      self.dragged = true;
+      clearTimeout(self._dt); self._dt = setTimeout(function () { self.dragged = false; }, 420);
       var dir = dx < 0 ? 1 : -1;
       if (self.step(dir) === self.page) { start.dir = 0; return; }
       start.dir = dir;

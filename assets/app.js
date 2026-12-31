@@ -155,8 +155,8 @@
     page = n;
     updateChrome();
   }
-  function next() { if (flip && page < COUNT - 1) flip.flipNext('bottom'); }
-  function prev() { if (flip && page > 0) flip.flipPrev('bottom'); }
+  function next() { if (flip && flip.dragged) return; if (flip && page < COUNT - 1) flip.flipNext('bottom'); }
+  function prev() { if (flip && flip.dragged) return; if (flip && page > 0) flip.flipPrev('bottom'); }
 
   /* ---------- panels ---------- */
 
