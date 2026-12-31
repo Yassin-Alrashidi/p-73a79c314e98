@@ -120,21 +120,39 @@
 
   /* ---------- single page turn ---------- */
   Turn.prototype.turnSingle = function (front, back, p) {
-    var W = this.pw, c = this.ctx;
+    var W = this.pw, H = this.ph, c = this.ctx;
     var fx = W * (1 - p);
-    if (fx > 0.5) {
-      c.save(); c.beginPath(); c.rect(0, 0, fx, this.ph); c.clip();
+    var amp = 12 * (0.35 + 0.65 * p) + 4;
+    /* the incoming sheet first: its leading edge is a curve, not a straight line */
+    if (fx < W - 0.5) {
+      c.save();
+      c.beginPath();
+      c.moveTo(Math.min(W, fx + amp), 0);
+      c.quadraticCurveTo(Math.max(0, fx - amp * 1.5), H / 2, Math.min(W, fx + amp), H);
+      c.lineTo(W, H); c.lineTo(W, 0); c.closePath();
+      c.clip();
+      this.drawRolled(back, 0, Math.max(0, fx - amp * 1.6), W, fx, p);
+      c.restore();
+      var g = c.createLinearGradient(Math.max(0, fx - amp * 1.6), 0, Math.min(W, fx + 26), 0);
+      g.addColorStop(0, 'rgba(0,0,0,0.16)');
+      g.addColorStop(0.55, 'rgba(255,255,255,' + (0.16 * p).toFixed(2) + ')');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      c.save();
+      c.beginPath();
+      c.moveTo(Math.min(W, fx + amp), 0);
+      c.quadraticCurveTo(Math.max(0, fx - amp * 1.5), H / 2, Math.min(W, fx + amp), H);
+      c.lineTo(W, H); c.lineTo(W, 0); c.closePath();
+      c.clip();
+      c.fillStyle = g; c.fillRect(Math.max(0, fx - amp * 1.6), 0, Math.min(W, fx + 26) - Math.max(0, fx - amp * 1.6), H);
+      c.restore();
+    }
+    /* the sheet still lying flat, right up to the curved edge */
+    var flat = Math.max(0, fx - amp * 0.75);
+    if (flat > 0.5) {
+      c.save(); c.beginPath(); c.rect(0, 0, flat, H); c.clip();
       this.drawPage(front, 0);
       c.restore();
-      this.shade(Math.max(0, fx - 70), fx, fx - 70, fx, 0.24 * p);
-    }
-    if (fx < W - 0.5) {
-      this.drawRolled(back, 0, fx, W, fx, p);
-      this.shade(fx, Math.min(W, fx + 16), fx + 16, fx, 0.28);
-      var g = c.createLinearGradient(fx, 0, Math.min(W, fx + 60), 0);
-      g.addColorStop(0, 'rgba(255,255,255,' + (0.18 * p).toFixed(2) + ')');
-      g.addColorStop(1, 'rgba(255,255,255,0)');
-      c.fillStyle = g; c.fillRect(fx, 0, Math.min(60, W - fx), this.ph);
+      this.shade(Math.max(0, flat - 70), flat, flat - 70, flat, 0.26 * (0.4 + 0.6 * p));
     }
   };
 
