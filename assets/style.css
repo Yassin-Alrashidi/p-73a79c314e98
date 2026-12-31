@@ -138,9 +138,16 @@ body{
 @media (max-width: 700px){
   #bar{ height:42px; padding:0 4px; gap:0; }
   .ico{ width:28px; height:28px; padding:5px; }
+  #pager{ margin:0 2px; gap:2px; }
   .ico svg{ width:16px; height:16px; }
   #brand{ font-size:10px; letter-spacing:.1em; padding-right:2px; }
   #pgInput{ width:28px; height:22px; font-size:11px; }
+}
+@media (max-width: 440px){
+  #brand{ display:none; }
+  #bar{ padding:0 3px; }
+  .ico{ width:26px; height:26px; padding:4px; }
+  #pager{ margin:0 1px; }
 }
 
 /* ---------- panels ---------- */
