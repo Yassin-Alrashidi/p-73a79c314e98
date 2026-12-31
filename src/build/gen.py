@@ -50,8 +50,10 @@ def section(ar, en, items, extra="", grow=True):
             f'<span class="en">{esc(en)}</span></div><div class="rows">{rows(items)}</div>{extra}</section>')
 
 def page(title, body, cls="", footer=True, extra_css=""):
-    global CREAMV, GRAIN, RULE, FRAMEW, OUTER
-    CREAMV = PAL['cream']; GRAIN = PAL['grain']; RULE = PAL['rule']; FRAMEW = PAL['framew']; OUTER = PAL['outer']
+    global CREAMV, GRAIN, RULE, FRAMEW, OUTER, SPINE
+    CREAMV = PAL['cream']
+    SPINE = 'rgba(20,20,15,.07)' if THEME=='main' else ('rgba(10,10,7,.10)' if THEME=='deep' else 'rgba(46,42,32,.05)')
+    GRAIN = PAL['grain']; RULE = PAL['rule']; FRAMEW = PAL['framew']; OUTER = PAL['outer']
     foot = ('<div class="foot"><span>POTELA ZONE</span><span class="pn"></span></div>') if footer else ''
     frame_div = '' if ('cover-page' in cls or 'back-page' in cls) else '<div class="frame"></div>'
     return f'''<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8">
@@ -122,6 +124,9 @@ body{{background:{CREAM};font-family:Baloo,sans-serif;-webkit-font-smoothing:ant
   background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='180' height='180' filter='url(%23n)'/></svg>")}}
 .cframe{{position:absolute;inset:32px;border:{FRAMEW} solid {OUTER};pointer-events:none}}
 .cframe:after{{content:"";position:absolute;inset:11px;border:1px solid {RULE}}}
+.spine{{position:absolute;top:0;bottom:0;width:110px;pointer-events:none}}
+.spine.l{{left:0;background:linear-gradient(to right,{SPINE},transparent)}}
+.spine.r{{right:0;background:linear-gradient(to left,{SPINE},transparent)}}
 .corner{{position:absolute;width:30px;height:30px;pointer-events:none;border:0 solid {INK}}}
 .corner.tl{{top:52px;left:52px;border-top-width:2px;border-left-width:2px}}
 .corner.tr{{top:52px;right:52px;border-top-width:2px;border-right-width:2px}}
@@ -219,6 +224,7 @@ pages = {
 # cover
 cover = page("cover", '''
 <div class="grain"></div>
+<div class="spine l"></div>
 <div class="cframe"></div>
 <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
 <div class="kick">Potela Zone</div>
@@ -233,6 +239,7 @@ pages["01_cover"] = cover
 # back: reuse the brand card's logo area only
 back = page("back", '''
 <div class="grain"></div>
+<div class="spine r"></div>
 <div class="cframe"></div>
 <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
 <div class="kick">Potela Zone</div>
