@@ -99,6 +99,10 @@
       page = e.data;
       updateChrome();
       if (prevPage !== page) playFlip();
+      /* guard: a forward gesture on the last page must not flip backwards */
+      if (prevPage === COUNT - 1 && page < prevPage && lastDx < -40 && Date.now() - lastDxT < 1200) {
+        setTimeout(function () { go(COUNT - 1); }, 40);
+      }
     });
     flip.on('init', function (e) {
       page = e.data.page;
@@ -485,7 +489,7 @@
   });
 
   /* swipe fallback: guarantee a turn on phones even if the engine's own drag misses */
-  var swX = null, swY = null, swT = 0, swPage = 0;
+  var swX = null, swY = null, swT = 0, swPage = 0, lastDx = 0, lastDxT = 0;
   stage.addEventListener('pointerdown', function (e) {
     if (e.target.closest && e.target.closest('#bar,#sheet,#zoom,.nav')) { swX = null; return; }
     swX = e.clientX; swY = e.clientY; swT = Date.now(); swPage = page;
@@ -495,9 +499,14 @@
     var dx = e.clientX - swX, dy = e.clientY - swY, dt = Date.now() - swT;
     swX = null;
     if (page !== swPage) return;
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.4 && dt < 900) {
-      if (dx < 0) next(); else prev();
-    }
+    lastDx = dx; lastDxT = Date.now();
+    var clear = Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.4 && dt < 900;
+    if (!clear) return;
+    /* wait for the engine's own release handling, then turn only if it did nothing */
+    setTimeout(function () {
+      if (page !== swPage) return;
+      go(dx < 0 ? page + 1 : page - 1);
+    }, 90);
   }, true);
 
 })();
