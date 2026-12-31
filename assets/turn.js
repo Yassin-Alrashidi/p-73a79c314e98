@@ -229,7 +229,7 @@
     }
 
     /* curl geometry: fold travels from the free edge to the spine, the roll grows */
-    var R = Math.max(16, pw * 0.075) * (1 + 2.4 * t);
+    var R = Math.max(15, pw * 0.065) * (1 + 1.7 * t);
     var f = pw * (1 - t);
     var step = sw / R;
     var chord = 2 * R * Math.sin(Math.min(step, Math.PI / 2) / 2) / sw * 1.06;
@@ -246,8 +246,8 @@
         if (X > maxX) maxX = X;
         /* the roll is lit across its crest and falls into shadow on both flanks */
         dark = clamp(0.95 * (1 - Math.cos(th)) * 0.5, 0.06, 0.72);
-        var crest = Math.max(0, 1 - Math.abs(th - 1.05) / 0.75);
-        lite = 0.5 * crest * crest;
+        var crest = Math.max(0, 1 - Math.abs(th - 2.25) / 0.95);
+        lite = 0.92 * crest;
       }
       sl.box.style.transform = tf;
       sl.dark.style.opacity = dark.toFixed(3);
