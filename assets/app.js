@@ -127,12 +127,80 @@
     })();
   }
   window.__flipTo = flipTo;
+
+  /* ---- per-dish WhatsApp order: the pages are drawn into a canvas, so the
+     tap targets live in one overlay pinned over the book, rebuilt for the page on screen ---- */
+  var WA = '201153241579';
+  var hotData = null, hotLayer = null;
+  function waUrl(msg) { return 'https://wa.me/' + WA + '?text=' + encodeURIComponent(msg); }
+  function orderMsg(dish, price) {
+    var t = 'عايز أطلب: ' + dish;
+    if (price.head) t += ' (' + price.head + ')';
+    t += ' - ' + price.value.replace(/^LE\.?\s*/, '');
+    return t;
+  }
+  function orderGo(link) {
+    var w = window.open(link, '_blank', 'noopener');
+    if (!w) location.href = link;
+  }
+  function ensureLayer() {
+    if (hotLayer) return hotLayer;
+    hotLayer = document.createElement('div');
+    hotLayer.id = 'hotLayer';
+    (document.getElementById('bookWrap') || document.getElementById('stage')).appendChild(hotLayer);
+    return hotLayer;
+  }
+  function paintHotspots() {
+    var L = ensureLayer();
+    L.innerHTML = '';
+    if (!hotData) return;
+    var spread = window.innerWidth / window.innerHeight > 1.05;
+    var halves = spread ? 2 : 1;
+    for (var h = 0; h < halves; h++) {
+      var idx = spread ? page + h : page;
+      var rec = hotData.pages[String(idx + 1)];
+      if (!rec || !rec.dishes || !rec.dishes.length) continue;
+      rec.dishes.forEach(function (d) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'hotb';
+        var bx = Math.max(0, d.box.x), by = Math.max(0, d.box.y);
+        var bw = Math.min(1 - bx, d.box.w), bh = Math.min(1 - by, d.box.h);
+        b.style.left = ((h / halves + bx / halves) * 100) + '%';
+        b.style.top = (by * 100) + '%';
+        b.style.width = ((bw / halves) * 100) + '%';
+        b.style.height = (bh * 100) + '%';
+        b.setAttribute('aria-label', 'اطلب ' + d.name);
+        b.innerHTML = '<span class="hotb-tag">اطلب</span>';
+        b.addEventListener('pointerdown', function (e) { e.stopPropagation(); }, true);
+        b.addEventListener('touchstart', function (e) { e.stopPropagation(); }, true);
+        b.addEventListener('click', function (e) {
+          e.stopPropagation(); e.preventDefault();
+          if (d.prices.length === 1) { orderGo(waUrl(orderMsg(d.name, d.prices[0]))); return; }
+          var h2 = '<div class="sizes">';
+          d.prices.forEach(function (pr) {
+            h2 += '<a class="size" href="' + waUrl(orderMsg(d.name, pr)) + '" target="_blank" rel="noopener">'
+                + '<b>' + (pr.head || '') + '</b><span>' + pr.value.replace(/^LE\.?\s*/, '') + ' ج</span></a>';
+          });
+          h2 += '</div><p class="size-note">اختار الحجم</p>';
+          openSheet(d.name, h2);
+        });
+        L.appendChild(b);
+      });
+    }
+  }
+  function loadHotspots() {
+    fetch('assets/hotspots.json' + (window.__V ? '?v=' + window.__V : ''))
+      .then(function (r) { return r.json(); })
+      .then(function (j) { hotData = j; paintHotspots(); })
+      .catch(function () { });
+  }
   function updateChrome() {
     btnPrev.disabled = page <= 0;
     btnNext.disabled = page >= COUNT - 1;
     counter.textContent = (page + 1) + ' / ' + COUNT;
     if (document.activeElement !== pgInput) pgInput.value = page + 1;
     if (typeof railState === 'function') railState();
+    if (hotData) paintHotspots();
     pgTotal.textContent = '/ ' + COUNT;
   }
 
@@ -205,6 +273,7 @@
     Promise.all(ready).then(function () {
       if (!flip) return;
       flip.loadFromHTML(items);
+      paintHotspots();
       updateChrome();
       /* hidden sweep so the first real turn is as light as the rest */
       setTimeout(function () { try { flip.prewarm(); } catch (e) { } }, 30);
@@ -606,4 +675,5 @@
     /* the canvas renderer follows the finger itself; nothing to do here */
   }, true);
 
+  loadHotspots();
 })();
