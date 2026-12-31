@@ -393,7 +393,7 @@
   };
 
   function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
-  GL.prototype.animate = function (dir, fromT, done) {
+  GL.prototype.animate = function (dir, fromT, done, noStep) {
     var self = this, t0 = null, dur = this.flippingTime;
     var start = fromT < 0 ? 0 : (fromT > 1 ? 1 : fromT);
     if (this.anim) this.anim.cancelled = true;
@@ -409,7 +409,7 @@
       if (k < 1) requestAnimationFrame(step);
       else {
         self.anim = null;
-        self.page = self.step(dir);
+        if (!noStep) self.page = self.step(dir);
         self.render();
         self.emit('flip', self.page);
         if (done) done();

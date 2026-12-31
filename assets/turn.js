@@ -313,7 +313,7 @@
     void W; void self;
   };
 
-  Turn.prototype.animate = function (dir, fromT, done) {
+  Turn.prototype.animate = function (dir, fromT, done, noStep) {
     var self = this, t0 = null, dur = this.flippingTime, start = clamp(fromT, 0, 1);
     if (this.anim) this.anim.cancelled = true;
     /* the prewarm leaves the sheet at 1% while it is idle */
@@ -330,7 +330,7 @@
       if (k < 1) requestAnimationFrame(step);
       else {
         self.anim = null;
-        self.page = self.step(dir);
+        if (!noStep) self.page = self.step(dir);
         self._bg = null;
         self.render();
         self.emit('flip', self.page);
@@ -356,6 +356,9 @@
     this.emit('flip', this.page);
   };
 
+  /* event time, so a slow handler or a busy frame cannot fake a slow finger */
+  function ets(e) { return (e && e.timeStamp) ? e.timeStamp : Date.now(); }
+
   Turn.prototype.bindPointer = function () {
     var self = this, start = null;
     document.addEventListener('pointerdown', function (e) {
@@ -364,7 +367,7 @@
       var r = self.host.getBoundingClientRect();
       var rel = ((e.clientY - r.top) / Math.max(1, r.height)) - 0.5;
       self.tilt = clamp(rel * 0.42, -0.19, 0.19) * (self.spread ? -1 : 1);
-      start = { x: e.clientX, y: e.clientY, t: Date.now(), dir: 0, moved: false };
+      start = { x: e.clientX, y: e.clientY, t: ets(e), dir: 0, moved: false, hist: [], vt: ets(e), v: 0 };
     });
     document.addEventListener('pointermove', function (e) {
       if (!start) return;
@@ -373,6 +376,11 @@
       if (Math.abs(dx) < 3) return;
       start.moved = true;
       self.dragged = true;
+      /* finger speed, px per ms, measured over the last ~100ms of real movement */
+      var now = ets(e);
+      start.hist.push({ t: now, x: e.clientX });
+      if (start.hist.length > 16) start.hist.shift();
+      start.vt = now;
       clearTimeout(self._dt); self._dt = setTimeout(function () { self.dragged = false; }, 420);
       var dir = dx < 0 ? 1 : -1;
       if (self.step(dir) === self.page) { start.dir = 0; return; }
@@ -383,30 +391,54 @@
     function up(e) {
       if (!start) return;
       var s = start; start = null;
-      var dx = (e.clientX || 0) - s.x, dt = Date.now() - s.t;
+      var dx = (e.clientX || 0) - s.x, dt = ets(e) - s.t;
       if (!s.moved || !s.dir) { self.render(); return; }
       var t = clamp(Math.abs(dx) / self.pw, 0, 1);
-      var fast = dt < 260 && t > 0.08;
+      /* speed over the last 100ms of the drag; a finger that rested before
+         lifting carries none */
+      var speed = 0;
+      if (ets(e) - s.vt <= 100 && s.hist.length > 1) {
+        var last = s.hist[s.hist.length - 1], first = s.hist[0];
+        for (var i = s.hist.length - 1; i >= 0; i--) {
+          first = s.hist[i];
+          if (last.t - first.t >= 60) break;
+        }
+        var span = last.t - first.t;
+        if (span > 0) speed = Math.abs(last.x - first.x) / span;
+      }
+      var fast = (dt < 260 && t > 0.08) || speed > 0.6;
+      var hard = speed > 2.0 && t > 0.05;
       var go = t > 0.3 || fast;
-      self.flippingTime = 520 * Math.max(0.35, 1 - t * 0.5);
-      if (go) self.animate(s.dir, s.dir > 0 ? t : 1 - t);
-      else self.animate(-s.dir, s.dir > 0 ? t : 1 - t);
-      setTimeout(function () { self.flippingTime = 520; }, 900);
+      window.__lastRelease = { t: +t.toFixed(3), speed: +speed.toFixed(2), dt: dt, dir: s.dir, go: go, hard: hard, moved: s.moved, samples: s.hist.length };
+      var base = self.flippingTime;
+      self.flippingTime = base * Math.max(0.35, 1 - t * 0.5);
+      var second = hard && self.step(s.dir) !== self.page ? function () {
+        self.flippingTime = base;
+        if (s.dir > 0) self.flipNext(); else self.flipPrev();
+      } : null;
+      if (go) self.animate(s.dir, s.dir > 0 ? t : 1 - t, second);
+      else self.animate(-s.dir, s.dir > 0 ? t : 1 - t, null, true);
+      setTimeout(function () { self.flippingTime = base; }, 900);
     }
     document.addEventListener('pointerup', up);
     document.addEventListener('pointercancel', up);
-    document.addEventListener('touchstart', function (e) {
-      var t = e.touches[0]; if (!t) return;
-      document.dispatchEvent(new PointerEvent('pointerdown', { clientX: t.clientX, clientY: t.clientY, bubbles: true, pointerId: 1, isPrimary: true, pointerType: 'touch' }));
-    }, { passive: true });
-    document.addEventListener('touchmove', function (e) {
-      var t = e.touches[0]; if (!t) return;
-      document.dispatchEvent(new PointerEvent('pointermove', { clientX: t.clientX, clientY: t.clientY, bubbles: true, pointerId: 1, isPrimary: true, pointerType: 'touch' }));
-    }, { passive: true });
-    document.addEventListener('touchend', function (e) {
-      var t = e.changedTouches[0]; if (!t) return;
-      document.dispatchEvent(new PointerEvent('pointerup', { clientX: t.clientX, clientY: t.clientY, bubbles: true, pointerId: 1, isPrimary: true, pointerType: 'touch' }));
-    }, { passive: true });
+    /* older browsers without pointer events get the touch bridge; where pointer
+       events exist the native ones are used as they are, so the finger's own
+       timestamps reach the release handler instead of a duplicated event */
+    if (!window.PointerEvent) {
+      document.addEventListener('touchstart', function (e) {
+        var t = e.touches[0]; if (!t) return;
+        document.dispatchEvent(new PointerEvent('pointerdown', { clientX: t.clientX, clientY: t.clientY, bubbles: true, pointerId: 1, isPrimary: true, pointerType: 'touch' }));
+      }, { passive: true });
+      document.addEventListener('touchmove', function (e) {
+        var t = e.touches[0]; if (!t) return;
+        document.dispatchEvent(new PointerEvent('pointermove', { clientX: t.clientX, clientY: t.clientY, bubbles: true, pointerId: 1, isPrimary: true, pointerType: 'touch' }));
+      }, { passive: true });
+      document.addEventListener('touchend', function (e) {
+        var t = e.changedTouches[0]; if (!t) return;
+        document.dispatchEvent(new PointerEvent('pointerup', { clientX: t.clientX, clientY: t.clientY, bubbles: true, pointerId: 1, isPrimary: true, pointerType: 'touch' }));
+      }, { passive: true });
+    }
   };
 
   window.St = window.St || {};
