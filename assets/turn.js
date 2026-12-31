@@ -259,7 +259,7 @@
     this._edgeX = maxX;
     /* a corner drag tilts the fold line away from vertical */
     var tilt = (this.tilt || 0) * Math.sin(Math.PI * t);
-    this.curl.style.transformOrigin = '50% 50%';
+    this.curl.style.transformOrigin = '0% 50%';
     this.curl.style.transform = tilt ? 'rotate(' + (tilt * 180 / Math.PI).toFixed(2) + 'deg)' : 'none';
 
     /* shadow the roll drops on the page underneath */
@@ -324,7 +324,7 @@
       if (self.anim) { self.anim.cancelled = true; self.anim = null; }
       var r = self.host.getBoundingClientRect();
       var rel = ((e.clientY - r.top) / Math.max(1, r.height)) - 0.5;
-      self.tilt = clamp(rel * 0.55, -0.26, 0.26) * (self.spread ? -1 : 1);
+      self.tilt = clamp(rel * 0.42, -0.19, 0.19) * (self.spread ? -1 : 1);
       start = { x: e.clientX, y: e.clientY, t: Date.now(), dir: 0, moved: false };
     });
     document.addEventListener('pointermove', function (e) {
