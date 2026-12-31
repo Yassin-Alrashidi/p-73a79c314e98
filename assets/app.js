@@ -480,4 +480,24 @@
     } catch (e) {}
   }
 
+  window.addEventListener('load', function () {
+    if (!host.querySelector('.stf__block')) build();
+  });
+
+  /* swipe fallback: guarantee a turn on phones even if the engine's own drag misses */
+  var swX = null, swY = null, swT = 0, swPage = 0;
+  stage.addEventListener('pointerdown', function (e) {
+    if (e.target.closest && e.target.closest('#bar,#sheet,#zoom,.nav')) { swX = null; return; }
+    swX = e.clientX; swY = e.clientY; swT = Date.now(); swPage = page;
+  }, true);
+  stage.addEventListener('pointerup', function (e) {
+    if (swX === null) return;
+    var dx = e.clientX - swX, dy = e.clientY - swY, dt = Date.now() - swT;
+    swX = null;
+    if (page !== swPage) return;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.4 && dt < 900) {
+      if (dx < 0) next(); else prev();
+    }
+  }, true);
+
 })();
