@@ -78,8 +78,9 @@
       return;
     }
     if (flip) { try { flip.destroy(); } catch (e) {} flip = null; host.innerHTML = ''; }
-    var Ctor = (St.PageFlipGL && St.PageFlipGL.supported() && /[?&]gl=1/.test(location.search)) ? St.PageFlipGL : St.PageFlip;
-    try { flip = new Ctor(host, {
+    /* the canvas turn is the default; ?nogl=1 forces the CSS turn, and any
+       device where WebGL is missing or a shader fails drops to CSS silently */
+    var opts = {
       width: sizes.pw,
       height: sizes.ph,
       size: 'fixed',
@@ -95,7 +96,11 @@
       useMouseEvents: window.innerWidth / window.innerHeight <= 1.05,
       disableFlipByClick: true,
       startPage: page
-    }); } catch (e) { flip = new St.PageFlip(host, { width: sizes.pw, height: sizes.ph, size: 'fixed', autoSize: true, showCover: true, usePortrait: window.innerWidth / window.innerHeight <= 1.05, drawShadow: true, maxShadowOpacity: 0.45, flippingTime: 650, swipeDistance: 20, mobileScrollSupport: true, showPageCorners: false, useMouseEvents: window.innerWidth / window.innerHeight <= 1.05, disableFlipByClick: true, startPage: page }); }
+    };
+    var useGL = !!(St.PageFlipGL && St.PageFlipGL.supported() && !/[?&]nogl=1/.test(location.search));
+    flip = null;
+    if (useGL) { try { flip = new St.PageFlipGL(host, opts); } catch (e) { flip = null; } }
+    if (!flip) { host.innerHTML = ''; flip = new St.PageFlip(host, opts); }
     window.__flip = flip;
     flip.on('flip', function (e) {
       flipSeq++;
