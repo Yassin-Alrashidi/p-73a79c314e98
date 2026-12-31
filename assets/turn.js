@@ -1,14 +1,19 @@
-/* Potela turn: a real page turn on CSS 3D transforms.
-   A two-faced sheet rotates about the spine with perspective: front face is the
-   page you are leaving, back face (pre-rotated 180deg so it reads upright) is the
-   page coming over. A shadow sweeps the page underneath and a highlight rides the
-   fold. Only transform and opacity change per frame.
+/* Potela turn: a real paper curl.
+   The sheet does not hinge on the spine. It peels from the free edge and rolls
+   up into a cylinder that travels across the page, exactly like the reference
+   viewer: the fold line starts at the edge you drag from and sweeps to the
+   spine while the roll grows. The sheet is cut into vertical slices, each one
+   placed on the arc of that cylinder with a CSS 3D transform, so the surface
+   bends instead of rotating as one plane. Front faces carry the page, back
+   faces are the blank paper back, and a shadow falls on the page underneath.
+
+   Only transform / opacity / background-position change per frame.
    API matches the subset of StPageFlip that app.js uses. */
 (function () {
   'use strict';
+  var N = 44;                     /* slices across the sheet */
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
-
   function el(cls, css) {
     var d = document.createElement('div');
     d.className = cls;
@@ -27,39 +32,33 @@
     this.items = []; this.imgs = [];
     this.h = {};
     this.anim = null;
+    this.dragged = false;
     this.buildDom();
     this.layout();
     this.bindPointer();
   }
 
   Turn.prototype.buildDom = function () {
-    var host = this.host;
+    var host = this.host, self = this;
     host.innerHTML = '';
-    this.stage = el('tf-stage', 'position:absolute;left:0;top:0;perspective:1500px;perspective-origin:50% 42%;');
+    this.stage = el('tf-stage', 'position:absolute;left:0;top:0;perspective:1800px;perspective-origin:50% 45%;');
     this.under = el('tf-under', 'position:absolute;left:0;top:0;');
-    this.shade = el('tf-shade', 'position:absolute;left:0;top:0;opacity:0;pointer-events:none;');
-    this.edge = el('tf-edge', 'position:absolute;top:0;width:70px;opacity:0;pointer-events:none;');
-    this.sheet = el('tf-sheet', 'position:absolute;top:0;transform-style:preserve-3d;will-change:transform;');
-    this.front = el('tf-face tf-front', 'position:absolute;left:0;top:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;');
-    this.back = el('tf-face tf-back', 'position:absolute;left:0;top:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;transform:rotateY(180deg);');
-    this.frontImg = document.createElement('img');
-    this.backImg = document.createElement('img');
-    this.frontImg.style.cssText = 'display:block;width:100%;height:100%;object-fit:fill;';
-    this.backImg.style.cssText = 'display:block;width:100%;height:100%;object-fit:fill;';
-    this.front.appendChild(this.frontImg);
-    this.back.appendChild(this.backImg);
     this.underImgs = [document.createElement('img'), document.createElement('img')];
     this.underImgs.forEach(function (im) { im.style.cssText = 'position:absolute;top:0;display:block;object-fit:fill;'; });
-    this.sheet.appendChild(this.front);
-    this.sheet.appendChild(this.back);
     this.under.appendChild(this.underImgs[0]);
     this.under.appendChild(this.underImgs[1]);
+
+    this.shade = el('tf-shade', 'position:absolute;top:0;opacity:0;pointer-events:none;will-change:opacity,left,width;');
+
+    this.curl = el('tf-curl', 'position:absolute;top:0;transform-style:preserve-3d;');
+    this.slices = [];
+
     this.stage.appendChild(this.under);
     this.stage.appendChild(this.shade);
-    this.stage.appendChild(this.edge);
-    this.stage.appendChild(this.sheet);
+    this.stage.appendChild(this.curl);
     host.appendChild(this.stage);
-    this.sheet.style.display = 'none';
+    this.curl.style.display = 'none';
+    void self;
   };
 
   Turn.prototype.layout = function () {
@@ -71,18 +70,34 @@
     this.stage.style.height = h + 'px';
     this.under.style.width = w + 'px';
     this.under.style.height = h + 'px';
-    this.shade.style.width = w + 'px';
-    this.shade.style.height = h + 'px';
-    this.shade.style.background = 'linear-gradient(90deg, rgba(18,26,20,0.42), rgba(18,26,20,0.10))';
-    this.edge.style.height = h + 'px';
-    this.edge.style.background = 'linear-gradient(270deg, rgba(18,26,20,0.34), rgba(18,26,20,0))';
-    this.sheet.style.width = this.pw + 'px';
-    this.sheet.style.height = h + 'px';
-    this.front.style.width = this.pw + 'px'; this.front.style.height = h + 'px';
-    this.back.style.width = this.pw + 'px'; this.back.style.height = h + 'px';
     this.underImgs[0].style.width = this.pw + 'px'; this.underImgs[0].style.height = h + 'px';
     this.underImgs[1].style.width = this.pw + 'px'; this.underImgs[1].style.height = h + 'px';
+    this.underImgs[1].style.left = this.pw + 'px';
+    this.shade.style.height = h + 'px';
+    this.curl.style.width = this.pw + 'px';
+    this.curl.style.height = h + 'px';
+
+    /* integer slice widths + 1px overlap so strips tile with no hairline seams */
+    var sw = Math.max(6, Math.round(this.pw / 44));
+    var n = Math.ceil(this.pw / sw);
+    this.curl.innerHTML = '';
+    this.slices = [];
+    for (var i = 0; i < n; i++) {
+      var box = el('tf-slice', 'position:absolute;left:0;top:0;transform-style:preserve-3d;will-change:transform;transform-origin:0 50%;');
+      var f = el('tf-face tf-front', 'position:absolute;left:0;top:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background-repeat:no-repeat;');
+      var b = el('tf-face tf-back', 'position:absolute;left:0;top:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;transform:rotateY(180deg);background:linear-gradient(100deg,#fbf7ee,#efe9dc);');
+      var bw = (i === n - 1 ? this.pw - i * sw : sw + 1) + 'px';
+      box.style.width = bw; box.style.height = h + 'px';
+      f.style.width = bw; f.style.height = h + 'px';
+      b.style.width = bw; b.style.height = h + 'px';
+      box.appendChild(f); box.appendChild(b);
+      this.curl.appendChild(box);
+      this.slices.push({ box: box, front: f, back: b });
+    }
+    this.N = n;
+    this.sliceW = sw;
     this.W = w;
+    this._bg = null;
     this.render();
   };
 
@@ -122,80 +137,104 @@
 
   /* static view: the page (or spread) you are on */
   Turn.prototype.render = function () {
-    var v = this.visible(this.page), W = this.W;
-    this.sheet.style.display = 'none';
+    var v = this.visible(this.page);
+    this.curl.style.display = 'none';
     this.shade.style.opacity = 0;
-    this.edge.style.opacity = 0;
     var s0 = this.srcOf(v[0]), s1 = this.spread ? this.srcOf(v[1]) : '';
-    this.underImgs[0].style.left = '0px';
     this.underImgs[0].src = s0 || '';
+    this.underImgs[0].style.left = '0px';
     this.underImgs[0].style.display = s0 ? 'block' : 'none';
-    this.underImgs[1].style.left = this.pw + 'px';
     this.underImgs[1].src = s1 || '';
+    this.underImgs[1].style.left = this.pw + 'px';
     this.underImgs[1].style.display = s1 ? 'block' : 'none';
-    this.under.style.background = '#F7F3E8';
   };
 
-  /* one sheet at rotation t (0..1) heading in dir (+1 forward, -1 back) */
+  /* set up which pages take part, then pose the curl at progress t (0..1) */
   Turn.prototype.pose = function (dir, t) {
-    var pw = this.pw, W = this.W, H = this.ph;
-    var a = 180 * t;
+    var pw = this.pw, h = this.ph, W = this.W, self = this;
+    t = clamp(t, 0, 1);
+    var sheetSrc, sheetLeft = 0;
     if (dir > 0) {
       var cur = this.visible(this.page), nxt = this.visible(this.step(1));
-      /* what lies underneath: the page being revealed */
       if (!this.spread) {
-        this.underImgs[0].style.left = '0px';
         this.underImgs[0].src = this.srcOf(nxt[0]);
+        this.underImgs[0].style.left = '0px';
         this.underImgs[0].style.display = 'block';
         this.underImgs[1].style.display = 'none';
-        this.frontImg.src = this.srcOf(cur[0]);
-        this.backImg.src = this.srcOf(nxt[0]);
-        this.sheet.style.left = '0px';
+        sheetSrc = this.srcOf(cur[0]);
+        sheetLeft = 0;
       } else {
-        this.underImgs[0].style.left = '0px';
         this.underImgs[0].src = this.srcOf(cur[0]);
+        this.underImgs[0].style.left = '0px';
         this.underImgs[0].style.display = 'block';
-        this.underImgs[1].style.left = pw + 'px';
         this.underImgs[1].src = this.srcOf(nxt[1]);
+        this.underImgs[1].style.left = pw + 'px';
         this.underImgs[1].style.display = 'block';
-        this.frontImg.src = this.srcOf(cur[1]);
-        this.backImg.src = this.srcOf(nxt[0]);
-        this.sheet.style.left = pw + 'px';
+        sheetSrc = this.srcOf(cur[1]);
+        sheetLeft = pw;
       }
     } else {
       var prv = this.visible(this.step(-1)), cur2 = this.visible(this.page);
-      /* the sheet coming back: front is the page returning, back is where we are */
       if (!this.spread) {
+        this.underImgs[0].src = this.srcOf(cur2[0]);
         this.underImgs[0].style.left = '0px';
-        this.underImgs[0].src = this.srcOf(prv[0]);
         this.underImgs[0].style.display = 'block';
         this.underImgs[1].style.display = 'none';
-        this.frontImg.src = this.srcOf(prv[0]);
-        this.backImg.src = this.srcOf(cur2[0]);
-        this.sheet.style.left = '0px';
+        sheetSrc = this.srcOf(prv[0]);
+        sheetLeft = 0;
       } else {
+        this.underImgs[0].src = this.srcOf(cur2[0]);
         this.underImgs[0].style.left = '0px';
-        this.underImgs[0].src = this.srcOf(prv[1]);
         this.underImgs[0].style.display = 'block';
-        this.underImgs[1].style.left = pw + 'px';
         this.underImgs[1].src = this.srcOf(cur2[1]);
+        this.underImgs[1].style.left = pw + 'px';
         this.underImgs[1].style.display = 'block';
-        this.frontImg.src = this.srcOf(prv[1]);
-        this.backImg.src = this.srcOf(cur2[0]);
-        this.sheet.style.left = '0px';
+        sheetSrc = this.srcOf(prv[1]);
+        sheetLeft = pw;
       }
     }
-    this.sheet.style.display = 'block';
-    this.sheet.style.transformOrigin = 'left center';
-    var angle = dir > 0 ? -a : -(180 - a);
-    this.sheet.style.transform = 'rotateY(' + angle.toFixed(2) + 'deg)';
-    /* shadow on the page underneath, strongest as the sheet passes overhead */
+
+    this.curl.style.display = 'block';
+    this.curl.style.left = sheetLeft + 'px';
+
+    /* the page image painted across the slices, one strip each */
+    var bg = sheetSrc ? 'url("' + sheetSrc + '")' : 'none';
+    var sw = this.sliceW;
+    if (this._bg !== sheetSrc) {
+      this._bg = sheetSrc;
+      this.slices.forEach(function (s, i) {
+        s.front.style.backgroundImage = bg;
+        s.front.style.backgroundSize = pw + 'px ' + h + 'px';
+        s.front.style.backgroundPosition = (-i * sw) + 'px 0px';
+      });
+    }
+
+    /* curl geometry: fold travels from the free edge to the spine, the roll grows */
+    var R = Math.max(16, pw * 0.075) * (1 + 2.4 * t);
+    var f = pw * (1 - t);
+    var step = sw / R;
+    var chord = 2 * R * Math.sin(Math.min(step, Math.PI / 2) / 2) / sw * 1.06;
+    for (var i = 0; i < this.N; i++) {
+      var s = this.slices[i], x0 = i * sw, d = x0 - f, tf;
+      if (d <= 0) {
+        tf = 'translate3d(' + x0.toFixed(2) + 'px,0,0)';
+      } else {
+        var th = d / R;
+        var X = f + R * Math.sin(th);
+        var Z = R * (1 - Math.cos(th));
+        tf = 'translate3d(' + X.toFixed(2) + 'px,0,' + Z.toFixed(2) + 'px) rotateY(' + (-th * 180 / Math.PI).toFixed(2) + 'deg) scaleX(' + chord.toFixed(4) + ')';
+      }
+      s.box.style.transform = tf;
+    }
+
+    /* shadow the roll drops on the page underneath */
     var mid = Math.sin(Math.PI * clamp(t, 0, 1));
-    this.shade.style.opacity = (0.55 * mid).toFixed(3);
-    /* a highlight band riding the fold */
-    var edgeX = dir > 0 ? (pw * Math.cos(Math.PI * t)) : (pw * Math.cos(Math.PI * (1 - t)));
-    this.edge.style.left = Math.round(clamp(edgeX - 70, 0, W - 70)) + 'px';
-    this.edge.style.opacity = (0.9 * mid).toFixed(3);
+    var band = Math.max(60, R * 2.6);
+    this.shade.style.left = (sheetLeft + f - band * 0.45).toFixed(1) + 'px';
+    this.shade.style.width = band.toFixed(1) + 'px';
+    this.shade.style.background = 'linear-gradient(90deg, rgba(20,26,20,0) 0%, rgba(20,26,20,0.34) 55%, rgba(20,26,20,0.12) 100%)';
+    this.shade.style.opacity = (0.85 * mid).toFixed(3);
+    void W; void self;
   };
 
   Turn.prototype.animate = function (dir, fromT, done) {
@@ -213,6 +252,7 @@
       else {
         self.anim = null;
         self.page = self.step(dir);
+        self._bg = null;
         self.render();
         self.emit('flip', self.page);
         if (done) done();
@@ -232,17 +272,17 @@
   Turn.prototype.turnToPage = function (n) {
     if (this.anim) { this.anim.cancelled = true; this.anim = null; }
     this.page = clamp(n, 0, this.items.length - 1);
+    this._bg = null;
     this.render();
     this.emit('flip', this.page);
   };
 
   Turn.prototype.bindPointer = function () {
-    var self = this, host = this.host, start = null;
+    var self = this, start = null;
     document.addEventListener('pointerdown', function (e) {
       if (e.target.closest && e.target.closest('#bar,#sheet,#zoom')) return;
       if (self.anim) { self.anim.cancelled = true; self.anim = null; }
       start = { x: e.clientX, y: e.clientY, t: Date.now(), dir: 0, moved: false };
-
     });
     document.addEventListener('pointermove', function (e) {
       if (!start) return;
@@ -275,15 +315,15 @@
     document.addEventListener('pointercancel', up);
     document.addEventListener('touchstart', function (e) {
       var t = e.touches[0]; if (!t) return;
-      host.dispatchEvent(new PointerEvent('pointerdown', { clientX: t.clientX, clientY: t.clientY, bubbles: true, pointerId: 1, isPrimary: true, pointerType: 'touch' }));
+      document.dispatchEvent(new PointerEvent('pointerdown', { clientX: t.clientX, clientY: t.clientY, bubbles: true, pointerId: 1, isPrimary: true, pointerType: 'touch' }));
     }, { passive: true });
     document.addEventListener('touchmove', function (e) {
       var t = e.touches[0]; if (!t) return;
-      host.dispatchEvent(new PointerEvent('pointermove', { clientX: t.clientX, clientY: t.clientY, bubbles: true, pointerId: 1, isPrimary: true, pointerType: 'touch' }));
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: t.clientX, clientY: t.clientY, bubbles: true, pointerId: 1, isPrimary: true, pointerType: 'touch' }));
     }, { passive: true });
     document.addEventListener('touchend', function (e) {
       var t = e.changedTouches[0]; if (!t) return;
-      host.dispatchEvent(new PointerEvent('pointerup', { clientX: t.clientX, clientY: t.clientY, bubbles: true, pointerId: 1, isPrimary: true, pointerType: 'touch' }));
+      document.dispatchEvent(new PointerEvent('pointerup', { clientX: t.clientX, clientY: t.clientY, bubbles: true, pointerId: 1, isPrimary: true, pointerType: 'touch' }));
     }, { passive: true });
   };
 

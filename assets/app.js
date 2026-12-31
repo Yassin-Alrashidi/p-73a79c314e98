@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var COUNT = 15;
+  var COUNT = 21;
   var RATIO = 1684 / 1190;
   var STORE = 'pz_menu_v1';
 
@@ -49,18 +49,13 @@
     var vw = window.innerWidth;
     var vh = window.innerHeight;
     var landscape = vw / vh > 1.05;
-    var topPad = bar.classList.contains('hidden') ? 0 : 46;
-    var padX = landscape ? Math.max(56, Math.round(vw * 0.05)) : 10;
-    var padY = landscape ? Math.max(44, Math.round(vh * 0.06)) : 10;
-    var availW = vw - padX * 2;
-    var availH = vh - padY * 2 - 24 - topPad;
     var pw, ph;
     if (landscape) {
-      ph = availH; pw = ph / RATIO;
-      if (pw * 2 > availW) { pw = availW / 2; ph = pw * RATIO; }
+      ph = vh; pw = ph / RATIO;
+      if (pw * 2 > vw) { pw = vw / 2; ph = pw * RATIO; }
     } else {
-      pw = availW; ph = pw * RATIO;
-      if (ph > availH) { ph = availH; pw = ph / RATIO; }
+      pw = vw; ph = pw * RATIO;
+      if (ph > vh) { ph = vh; pw = ph / RATIO; }
     }
     sizes = { pw: Math.floor(pw), ph: Math.floor(ph) };
     wrap.style.width = '';
@@ -256,15 +251,28 @@
     else if (e.key === 'Escape') { closeSheet(); closeZoom(); }
   });
 
-  /* bar auto-hide on phones, shown on tap near the top */
-  var barTimer;
-  function showBar() {
-    bar.classList.remove('hidden');
-    clearTimeout(barTimer);
-    if (window.innerWidth < 700) barTimer = setTimeout(function () { bar.classList.add('hidden'); }, 3500);
+  /* chrome floats over the page: shown on tap, gone again after two seconds */
+  var uiTimer;
+  function hideUI() {
+    var z = document.getElementById('zoom');
+    if (sheet.classList.contains('open') || (z && z.classList.contains('on'))) return;
+    stage.classList.add('ui-hidden');
   }
-  stage.addEventListener('pointerdown', function (e) {
-    if (window.innerWidth < 700 && e.clientY < 60 && bar.classList.contains('hidden')) showBar();
+  function showUI() {
+    stage.classList.remove('ui-hidden');
+    clearTimeout(uiTimer);
+    uiTimer = setTimeout(hideUI, 2000);
+  }
+  window.showUI = showUI;
+  showUI();
+  stage.addEventListener('pointerup', function (e) {
+    if (flip && flip.dragged) return;
+    if (e.target.closest && e.target.closest('#bar,#sheet,#zoom')) return;
+    if (stage.classList.contains('ui-hidden')) showUI();
+  }, true);
+  stage.addEventListener('pointermove', function () {
+    if (stage.classList.contains('ui-hidden')) return;
+    clearTimeout(uiTimer); uiTimer = setTimeout(hideUI, 2000);
   }, true);
 
   var rz;
@@ -280,7 +288,7 @@
   build();
   soundBtn();
   updateChrome();
-  showBar();
+  showUI();
   setTimeout(hideBoot, 3500);
 
   /* ---------- search ---------- */
