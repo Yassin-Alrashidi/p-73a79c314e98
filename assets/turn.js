@@ -136,6 +136,34 @@
     this.render();
   };
 
+  /* Pay for first-use costs while the reader is still on the cover: the first
+     gesture must not also create layers or upload textures. Runs a hidden
+     forward sweep at 1% opacity and leaves the sheet layer warm and flat. */
+  Turn.prototype.prewarm = function () {
+    var self = this;
+    if (!this.items.length) return;
+    var steps = [0.1, 0.35, 0.62, 0.9, 0.99], i = 0;
+    this.curl.style.opacity = '0.01';
+    this.under.style.opacity = '0.01';
+    var next = function () {
+      if (i < steps.length) {
+        try { self.pose(1, steps[i]); } catch (e) { }
+        i++;
+        requestAnimationFrame(next);
+        return;
+      }
+      try { self.pose(1, 0); } catch (e) { }
+      self.curl.style.opacity = '0.01';
+      self.under.style.opacity = '1';
+      var cur = self.visible(self.page);
+      self.underImgs[0].src = self.srcOf(cur[0]);
+      self.underImgs[0].style.left = '0px';
+      self.underImgs[0].style.display = 'block';
+      self.underImgs[1].style.display = 'none';
+    };
+    requestAnimationFrame(next);
+  };
+
   Turn.prototype.getCurrentPageIndex = function () { return this.page; };
   Turn.prototype.destroy = function () { this.host.innerHTML = ''; };
 
@@ -288,6 +316,9 @@
   Turn.prototype.animate = function (dir, fromT, done) {
     var self = this, t0 = null, dur = this.flippingTime, start = clamp(fromT, 0, 1);
     if (this.anim) this.anim.cancelled = true;
+    /* the prewarm leaves the sheet at 1% while it is idle */
+    this.curl.style.opacity = '1';
+    this.under.style.opacity = '1';
     var a = { dir: dir, t: start, cancelled: false };
     this.anim = a;
     function step(ts) {

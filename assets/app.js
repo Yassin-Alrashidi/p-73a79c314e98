@@ -133,6 +133,8 @@
       if (!flip) return;
       flip.loadFromHTML(items);
       updateChrome();
+      /* hidden sweep so the first real turn is as light as the rest */
+      setTimeout(function () { try { flip.prewarm(); } catch (e) { } }, 30);
     });
   }
 
