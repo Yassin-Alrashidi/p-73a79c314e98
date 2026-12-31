@@ -243,7 +243,7 @@
        lifted part bends over as a broad shallow curve, the fold line travels
        left, and the next page is uncovered behind it */
     var RQ = parseFloat(((location.search.match(/[?&]r=([0-9.]+)/) || [])[1]) || '');
-    var R = Math.max(30, pw * (RQ > 0 ? RQ : 0.30)) * (1 + 0.12 * t);
+    var R = Math.max(30, pw * (RQ > 0 ? RQ : 0.16)) * (1 + 0.12 * t);
     var f = pw * (1 - t);
     var stepA = sw / R;
     var chord = 2 * R * Math.sin(Math.min(stepA, Math.PI / 2) / 2) / sw * 1.06;
