@@ -11,7 +11,7 @@
    API matches the subset of StPageFlip that app.js uses. */
 (function () {
   'use strict';
-  var N = 44;                     /* slices across the sheet */
+  var N = 16;                     /* slices across the sheet */
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
   function el(cls, css) {
@@ -28,7 +28,7 @@
     this.ph = Math.round(opts.height);
     this.spread = !opts.usePortrait && this.pw * 2 <= window.innerWidth;
     this.page = opts.startPage || 0;
-    this.flippingTime = opts.flippingTime || 650;
+    this.flippingTime = opts.flippingTime || 520;
     this.items = []; this.imgs = [];
     this.h = {};
     this.anim = null;
@@ -78,17 +78,21 @@
     this.underImgs[1].style.width = this.pw + 'px'; this.underImgs[1].style.height = h + 'px';
     this.underImgs[1].style.left = this.pw + 'px';
     this.shade.style.height = h + 'px';
+    this.shade.style.left = '0px';
+    this.shade.style.background = 'linear-gradient(90deg, rgba(20,26,20,0) 0%, rgba(20,26,20,0) 40%, rgba(20,26,20,0.16) 62%, rgba(20,26,20,0.04) 78%, rgba(20,26,20,0) 100%)';
     this.foldL.style.height = h + 'px';
     this.foldR.style.height = h + 'px';
-    this.foldL.style.width = '90px';
-    this.foldR.style.width = '110px';
-    this.foldL.style.background = 'linear-gradient(90deg, rgba(20,26,20,0) 0%, rgba(20,26,20,0.42) 100%)';
-    this.foldR.style.background = 'linear-gradient(90deg, rgba(20,26,20,0.46) 0%, rgba(20,26,20,0) 100%)';
+    this.foldL.style.width = '56px';
+    this.foldL.style.left = '0px';
+    this.foldR.style.width = '64px';
+    this.foldR.style.left = '0px';
+    this.foldL.style.background = 'linear-gradient(90deg, rgba(20,26,20,0) 0%, rgba(20,26,20,0.16) 100%)';
+    this.foldR.style.background = 'linear-gradient(90deg, rgba(20,26,20,0.18) 0%, rgba(20,26,20,0) 100%)';
     this.curl.style.width = this.pw + 'px';
     this.curl.style.height = h + 'px';
 
     /* integer slice widths + 1px overlap so strips tile with no hairline seams */
-    var sw = Math.max(6, Math.round(this.pw / 44));
+    var sw = Math.max(6, Math.round(this.pw / N));
     var n = Math.ceil(this.pw / sw);
     this.curl.innerHTML = '';
     this.slices = [];
@@ -96,8 +100,8 @@
       var box = el('tf-slice', 'position:absolute;left:0;top:0;transform-style:preserve-3d;will-change:transform;transform-origin:0 50%;');
       var f = el('tf-face tf-front', 'position:absolute;left:0;top:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background-repeat:no-repeat;');
       var b = el('tf-face tf-back', 'position:absolute;left:0;top:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;transform:rotateY(180deg);background:linear-gradient(100deg,#fbf7ee,#efe9dc);');
-      var dark = el('tf-tone', 'position:absolute;left:0;top:0;opacity:0;pointer-events:none;background:linear-gradient(180deg, rgba(20,26,20,0.55) 0%, rgba(20,26,20,0.10) 14%, rgba(20,26,20,0.06) 50%, rgba(20,26,20,0.10) 86%, rgba(20,26,20,0.55) 100%);');
-      var lite = el('tf-tone', 'position:absolute;left:0;top:0;opacity:0;pointer-events:none;background:linear-gradient(180deg, rgba(255,253,247,0) 0%, rgba(255,253,247,0.9) 30%, rgba(255,253,247,0.9) 70%, rgba(255,253,247,0) 100%);');
+      var dark = el('tf-tone', 'position:absolute;left:0;top:0;opacity:0;pointer-events:none;will-change:opacity;background:linear-gradient(180deg, rgba(20,26,20,0.55) 0%, rgba(20,26,20,0.10) 14%, rgba(20,26,20,0.06) 50%, rgba(20,26,20,0.10) 86%, rgba(20,26,20,0.55) 100%);');
+      var lite = el('tf-tone', 'position:absolute;left:0;top:0;opacity:0;pointer-events:none;will-change:opacity;background:linear-gradient(180deg, rgba(255,253,247,0) 0%, rgba(255,253,247,0.9) 30%, rgba(255,253,247,0.9) 70%, rgba(255,253,247,0) 100%);');
       var bw = (i === n - 1 ? this.pw - i * sw : sw + 1) + 'px';
       dark.style.width = bw; dark.style.height = h + 'px';
       lite.style.width = bw; lite.style.height = h + 'px';
@@ -159,6 +163,10 @@
     var v = this.visible(this.page);
     this.curl.style.display = 'none';
     this.shade.style.opacity = 0;
+    this.foldL.style.opacity = 0;
+    this.foldR.style.opacity = 0;
+    if (this.backPanel) this.backPanel.style.display = 'none';
+    if (this.creaseWrap) this.creaseWrap.style.display = 'none';
     var s0 = this.srcOf(v[0]), s1 = this.spread ? this.srcOf(v[1]) : '';
     this.underImgs[0].src = s0 || '';
     this.underImgs[0].style.left = '0px';
@@ -234,7 +242,7 @@
     var R = Math.max(42, pw * 0.36) * (1 + 0.12 * t);
     var f = pw * (1 - t);
     var stepA = sw / R;
-    var chord = 2 * R * Math.sin(Math.min(stepA, Math.PI / 2) / 2) / sw * 1.06;
+    var chord = 1;
     var maxX = 0;
     for (var i = 0; i < this.N; i++) {
       var sl = this.slices[i], x0 = i * sw, d = x0 - f, tf, phi = 0;
@@ -244,17 +252,19 @@
         phi = d / R;
         var X = f + R * Math.sin(phi);
         var Z = R * (1 - Math.cos(phi));
-        tf = 'translate3d(' + X.toFixed(2) + 'px,0,' + Z.toFixed(2) + 'px) rotateY(' + (-phi * 180 / Math.PI).toFixed(2) + 'deg) scaleX(' + chord.toFixed(4) + ')';
+        tf = 'translate3d(' + X.toFixed(2) + 'px,0,' + Z.toFixed(2) + 'px) rotateY(' + (-phi * 180 / Math.PI).toFixed(2) + 'deg)';
         if (X > maxX) maxX = X;
       }
       sl.box.style.transform = tf;
       var dark = phi > 0 ? clamp(0.95 * (1 - Math.cos(phi)) * 0.5, 0.03, 0.72) : 0;
       var crest = phi > 0 ? Math.max(0, 1 - Math.abs(phi - 1.9) / 1.0) : 0;
       var lite = 0.6 * crest;
-      sl.dark.style.opacity = dark.toFixed(3);
-      sl.lite.style.opacity = lite.toFixed(3);
-      sl.dark2.style.opacity = dark.toFixed(3);
-      sl.lite2.style.opacity = lite.toFixed(3);
+      if (Math.abs((sl._d || -1) - dark) > 0.015) {
+        sl._d = dark; sl.dark.style.opacity = dark.toFixed(3); sl.dark2.style.opacity = dark.toFixed(3);
+      }
+      if (Math.abs((sl._l || -1) - lite) > 0.015) {
+        sl._l = lite; sl.lite.style.opacity = lite.toFixed(3); sl.lite2.style.opacity = lite.toFixed(3);
+      }
     }
     this._edgeX = maxX;
     /* a corner drag tilts the fold line away from vertical */
@@ -264,16 +274,14 @@
 
     /* shadow the roll drops on the page underneath */
     var mid = Math.sin(Math.PI * clamp(t, 0, 1));
-    var band = Math.max(60, R * 2.6);
-    this.shade.style.left = (sheetLeft + f - band * 0.45).toFixed(1) + 'px';
-    this.shade.style.width = band.toFixed(1) + 'px';
-    this.shade.style.background = 'linear-gradient(90deg, rgba(20,26,20,0) 0%, rgba(20,26,20,0.34) 55%, rgba(20,26,20,0.12) 100%)';
-    this.shade.style.opacity = (0.55 * mid).toFixed(3);
+    this.shade.style.width = this.pw + 'px';
+    this.shade.style.transform = 'translateX(' + (sheetLeft + f - this.pw * 0.35).toFixed(1) + 'px)';
+    this.shade.style.opacity = (0.26 * mid).toFixed(3);
     /* shadow the lifted sheet drops on the page underneath, and the contact line at the spine side */
-    this.foldR.style.left = (sheetLeft + Math.max(0, this._edgeX) - 10).toFixed(1) + 'px';
-    this.foldR.style.opacity = (0.9 * Math.min(1, t * 3)).toFixed(3);
-    this.foldL.style.left = (sheetLeft + Math.max(0, this._edgeX) - 96).toFixed(1) + 'px';
-    this.foldL.style.opacity = (0.7 * Math.min(1, t * 3)).toFixed(3);
+    this.foldR.style.transform = 'translateX(' + (sheetLeft + Math.max(0, this._edgeX) - 10).toFixed(1) + 'px)';
+    this.foldR.style.opacity = (0.34 * Math.min(1, t * 3)).toFixed(3);
+    this.foldL.style.transform = 'translateX(' + (sheetLeft + Math.max(0, this._edgeX) - 56).toFixed(1) + 'px)';
+    this.foldL.style.opacity = (0.26 * Math.min(1, t * 3)).toFixed(3);
     void W; void self;
   };
 
@@ -349,10 +357,10 @@
       var t = clamp(Math.abs(dx) / self.pw, 0, 1);
       var fast = dt < 260 && t > 0.08;
       var go = t > 0.3 || fast;
-      self.flippingTime = 650 * Math.max(0.35, 1 - t * 0.5);
+      self.flippingTime = 520 * Math.max(0.35, 1 - t * 0.5);
       if (go) self.animate(s.dir, s.dir > 0 ? t : 1 - t);
       else self.animate(-s.dir, s.dir > 0 ? t : 1 - t);
-      setTimeout(function () { self.flippingTime = 650; }, 900);
+      setTimeout(function () { self.flippingTime = 520; }, 900);
     }
     document.addEventListener('pointerup', up);
     document.addEventListener('pointercancel', up);

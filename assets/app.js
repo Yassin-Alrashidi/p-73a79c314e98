@@ -502,6 +502,9 @@
       g.gain.exponentialRampToValueAtTime(0.16, actx.currentTime + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + 0.3);
       s.connect(bp); bp.connect(g); g.connect(actx.destination);
+      s.onended = function () {
+        try { if (actx && actx.state === 'running') actx.suspend(); } catch (e) {}
+      };
       s.start();
     } catch (e) {}
   }
