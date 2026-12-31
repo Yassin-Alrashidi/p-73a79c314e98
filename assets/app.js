@@ -275,6 +275,7 @@
       if (!flip) return;
       flip.loadFromHTML(items);
       paintHotspots();
+      if (!window.__lpBound) { window.__lpBound = true; bindLongPress(); }
       updateChrome();
       /* hidden sweep so the first real turn is as light as the rest */
       setTimeout(function () { try { flip.prewarm(); } catch (e) { } }, 30);
@@ -676,5 +677,77 @@
     /* the canvas renderer follows the finger itself; nothing to do here */
   }, true);
 
+  /* ---- long press a page to share it ---- */
+  var lpTimer = null, lpStart = null;
+  function pageFile(n) {
+    var src = 'pages/' + String(n + 1).padStart(2, '0') + '.webp' + (window.__V ? '?v=' + window.__V : '');
+    return fetch(src).then(function (r) { return r.blob(); }).then(function (b) {
+      return createImageBitmap(b);
+    }).then(function (bmp) {
+      var c = document.createElement('canvas');
+      c.width = bmp.width; c.height = bmp.height;
+      var x = c.getContext('2d');
+      x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height);
+      x.drawImage(bmp, 0, 0);
+      return new Promise(function (res) {
+        c.toBlob(function (out) {
+          res(new File([out], 'potela-zone-page-' + (n + 1) + '.jpg', { type: 'image/jpeg' }));
+        }, 'image/jpeg', 0.92);
+      });
+    });
+  }
+  function sharePage(n) {
+    if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }
+    pageFile(n).then(function (file) {
+      var data = { files: [file], title: 'POTELA ZONE', text: 'صفحة ' + (n + 1) + ' من منيو بوتيلا زون' };
+      if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+        navigator.share(data).catch(function () { });
+        return;
+      }
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(file);
+      a.download = file.name;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      toast('الصفحة اتحملت');
+    }).catch(function () { toast('مش قادر أحمل الصفحة'); });
+  }
+  function bindLongPress() {
+    stage.addEventListener('pointerdown', function (e) {
+      if (e.target.closest && e.target.closest('#bar,#sheet,#zoom,.nav,#railPill,#bottomBar')) return;
+      if (e.button && e.button !== 0) return;
+      lpStart = { x: e.clientX, y: e.clientY };
+      clearTimeout(lpTimer);
+      lpTimer = setTimeout(function () {
+        if (!lpStart) return;
+        var n = page;
+        lpStart = null;
+        /* a long press must not also land as a tap on the dish under the finger */
+        var eat = function (ev) {
+          ev.stopPropagation(); ev.preventDefault();
+          window.removeEventListener('click', eat, true);
+        };
+        window.addEventListener('click', eat, true);
+        setTimeout(function () { window.removeEventListener('click', eat, true); }, 800);
+        sharePage(n);
+      }, 480);
+    }, true);
+    stage.addEventListener('pointermove', function (e) {
+      if (!lpStart) return;
+      if (Math.abs(e.clientX - lpStart.x) > 8 || Math.abs(e.clientY - lpStart.y) > 8) {
+        lpStart = null; clearTimeout(lpTimer);
+      }
+    }, true);
+    function cancel() { lpStart = null; clearTimeout(lpTimer); }
+    stage.addEventListener('pointerup', cancel, true);
+    stage.addEventListener('pointercancel', cancel, true);
+    stage.addEventListener('contextmenu', function (e) {
+      if (e.target.closest && e.target.closest('#bar,#sheet,#zoom,.nav,.hotb,#bottomBar')) return;
+      e.preventDefault();
+    });
+  }
+
   loadHotspots();
+
 })();
