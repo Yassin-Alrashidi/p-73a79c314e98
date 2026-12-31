@@ -160,7 +160,8 @@
     this.texList = [];
     this.buf = this.gl.createBuffer();
     this.sbuf = this.gl.createBuffer();
-    this.mesh = new Float32Array(6 * 3 * 64);
+    this.M = 40;
+    this.mesh = new Float32Array(this.M * 36 + 36);
     this.sverts = new Float32Array(12);
     this.gl.disable(this.gl.DEPTH_TEST);
     this.gl.enable(this.gl.BLEND);
@@ -303,7 +304,7 @@
     /* same geometry as turn.js */
     var R = Math.max(42, pw * 0.36) * (1 + 0.12 * t);
     var f = pw * (1 - t);
-    var M = 40, i, maxX = 0;
+    var M = this.M, i, maxX = 0;
     var arr = this.mesh;
     var stride = 6;
     var n = 0;
