@@ -54,7 +54,7 @@
     'varying float v_phi;',
     'void main(){',
     '  vec3 paper = mix(u_paperA, u_paperB, v_uv.x);',
-    '  float front = step(v_phi, 0.95) * u_hasTex;',
+    '  float front = step(v_phi, 0.50) * u_hasTex;',
     '  vec3 col = mix(paper, texture2D(u_tex, v_uv).rgb, front);',
     '  float v = v_uv.y, g;',
     '  if (v < 0.15) g = mix(0.55, 0.09, v / 0.15);',
@@ -67,9 +67,9 @@
        travels across the roll instead of clamping to one flat tone */
     '  if (v_phi > 0.0) {',
     '    float u = clamp((gl_FragCoord.x / u_cw - u_bx.x) / max(0.0001, u_bx.y - u_bx.x), 0.0, 1.0);',
-    '    float lam = smoothstep(0.0, 0.88, u) * (1.0 - 0.55 * smoothstep(0.90, 1.0, u));',
-    '    col = mix(col, u_light, 0.62 * lam);',
-    '    col = mix(col, u_dark, 0.34 * pow(1.0 - lam, 2.0));',
+    '    float lam = (0.55 + 0.45 * smoothstep(0.0, 0.75, u)) * (1.0 - 0.50 * smoothstep(0.92, 1.0, u));',
+    '    col = mix(col, u_light, 0.55 * lam);',
+    '    col = mix(col, u_dark, 0.30 * pow(1.0 - lam, 2.0));',
     /* free corner of the sheet, rounded off at both ends of the roll edge */
     '    float ru = u_ruv.x, rv = u_ruv.y;',
     '    vec2 qt = vec2((v_uv.x - (1.0 - ru)) / ru, (v_uv.y - rv) / rv);',
@@ -328,7 +328,7 @@
     var S = pw - f;
     /* fixed roll that forms early and then travels with the fold: the band
        keeps the reference's width while the number of wraps grows */
-    var R = Math.max(4, pw * 0.17 * Math.min(1, Math.max(0, (t - 0.05) / 0.35)));
+    var R = Math.max(4, pw * 0.17 * Math.min(1, Math.max(0, (t - 0.05) / 0.30)));
     var M = this.M, i, maxX = 0;
     var arr = this.mesh;
     var stride = 6;
