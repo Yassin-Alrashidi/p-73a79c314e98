@@ -43,25 +43,53 @@ body{background:#FBF7EE;font-family:Baloo,sans-serif;-webkit-font-smoothing:anti
 .new{font-family:Inter;font-weight:700;font-size:17px;letter-spacing:.5px;color:#fff;background:#D8324A;
   border-radius:12px 12px 12px 3px;padding:4px 9px 3px;line-height:1}
 
-.cover{display:flex;flex-direction:column;align-items:center;height:100%;padding-top:146px}
+.cover{display:flex;flex-direction:column;align-items:center;height:100%;padding-top:212px}
 .cover .card{width:952px;border-radius:26px;overflow:hidden;box-shadow:0 10px 30px rgba(32,52,42,.18)}
 .cover .card img{display:block;width:100%}
-.cover .tag{margin-top:40px;font-family:ArchivoBlack;font-size:28px;letter-spacing:4px;color:#2F6B4F;text-transform:uppercase}
+.cover .tag,.back .tag{margin-top:0;font-family:Archivo;font-weight:600;font-size:26px;letter-spacing:6px;color:#14140F;text-transform:uppercase;direction:ltr}
 .cover .ar-tag{margin-top:10px;font-family:Baloo;font-weight:600;font-size:26px;color:#6C8474}
 .cover .phone{margin-top:12px;font-family:Archivo;font-weight:600;font-size:26px;letter-spacing:3px;color:#2F6B4F;direction:ltr;unicode-bidi:isolate}
 .cover .bottom{margin-top:auto;margin-bottom:132px;font-family:Archivo;font-weight:600;font-size:52px;letter-spacing:8px;color:#2F6B4F;direction:ltr;unicode-bidi:isolate}
 
-.back{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:28px}
+.back{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;height:100%;padding-top:300px}
 .back .logo{width:860px;border-radius:30px;overflow:hidden;box-shadow:0 8px 26px rgba(32,52,42,.16)}
 .back .logo img{display:block;width:100%}
 .back .t{font-family:ArchivoBlack;font-size:30px;letter-spacing:2px;color:#2F6B4F}
 
+.sheet.cover-page,.sheet.back-page{
+  background:
+    radial-gradient(130% 80% at 50% -6%, rgba(255,255,255,.16), rgba(255,255,255,0) 62%),
+    linear-gradient(90deg, rgba(20,20,15,.085) 0, rgba(20,20,15,0) 62px),
+    repeating-linear-gradient(45deg, rgba(47,107,79,.026) 0 2px, rgba(47,107,79,0) 2px 7px),
+    #FBF7EE}
+.grain{position:absolute;inset:0;pointer-events:none;opacity:.07;mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='180' height='180' filter='url(%23n)'/></svg>")}
+.cframe{position:absolute;inset:32px;border:1.5px solid rgba(20,20,15,.9);pointer-events:none}
+.cframe:after{content:"";position:absolute;inset:11px;border:1px solid rgba(20,20,15,.40)}
+.corner{position:absolute;width:30px;height:30px;pointer-events:none;border:0 solid #14140F}
+.corner.tl{top:52px;left:52px;border-top-width:2px;border-left-width:2px}
+.corner.tr{top:52px;right:52px;border-top-width:2px;border-right-width:2px}
+.corner.bl{bottom:52px;left:52px;border-bottom-width:2px;border-left-width:2px}
+.corner.br{bottom:52px;right:52px;border-bottom-width:2px;border-right-width:2px}
+.kick{position:absolute;top:84px;left:0;right:0;text-align:center;font-family:Archivo;font-weight:600;
+  font-size:19px;letter-spacing:10px;color:#14140F;text-transform:uppercase;direction:ltr}
+.hair{width:280px;height:1px;background:#14140F;opacity:.4;margin:46px auto 20px}
+.caps{font-family:Archivo;font-weight:600;font-size:23px;letter-spacing:6px;color:#14140F;text-transform:uppercase;direction:ltr}
+.footline{position:absolute;left:0;right:0;bottom:150px;text-align:center}
+.footline .fr{width:130px;height:1px;background:#14140F;opacity:.4;margin:0 auto 20px}
+.footline .ft{font-family:Archivo;font-weight:600;font-size:19px;letter-spacing:7px;color:#14140F;opacity:.85;text-transform:uppercase;direction:ltr}
+
 .foot{position:absolute;bottom:56px;left:0;right:0;display:flex;justify-content:center;gap:14px;
   font-family:ArchivoBlack;font-size:15px;letter-spacing:2px;color:rgba(47,107,79,.55)}
 </style></head><body><div class="sheet back-page">
-<div class="frame"></div>
 
+
+<div class="grain"></div>
+<div class="cframe"></div>
+<div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+<div class="kick">Potela Zone</div>
 <div class="back">
   <div class="logo"><img src="logo2-clean.png" alt=""></div>
 </div>
+<div class="footline"><div class="fr"></div><div class="ft">Pasta &amp; Potatoes</div></div>
 </div></body></html>
