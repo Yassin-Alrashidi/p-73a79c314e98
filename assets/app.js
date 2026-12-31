@@ -49,6 +49,8 @@
     var vw = window.innerWidth;
     var vh = window.innerHeight;
     var landscape = vw / vh > 1.05;
+    /* landscape: keep a strip at the foot for the section pill so it never sits on a dish */
+    if (landscape) vh -= 58;
     var pw, ph;
     if (landscape) {
       ph = vh; pw = ph / RATIO;
@@ -60,6 +62,7 @@
     sizes = { pw: Math.floor(pw), ph: Math.floor(ph) };
     wrap.style.width = '';
     wrap.style.height = '';
+    wrap.style.transform = landscape ? 'translateY(-29px)' : '';
   }
 
 
@@ -73,7 +76,8 @@
     { ar: 'بطاطس', en: 'Fries', p: 17 },
     { ar: 'اضافات', en: 'Extras', p: 19 }
   ];
-  var rail = document.getElementById('rail'), railTab = document.getElementById('railTab'), railBody = document.getElementById('railBody');
+  var rail = document.getElementById('rail'), railBody = document.getElementById('railBody');
+  var railPill = document.getElementById('railPill'), railPillTxt = document.getElementById('railPillTxt');
   SECTIONS.forEach(function (s) {
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'rail-item'; b.setAttribute('data-p', s.p);
@@ -88,13 +92,15 @@
     for (var i = 0; i < SECTIONS.length; i++) if (page >= SECTIONS[i].p) at = i;
     var items = railBody.children;
     for (var k = 0; k < items.length; k++) items[k].classList.toggle('on', k === at);
+    if (railPillTxt) railPillTxt.textContent = SECTIONS[at].ar;
   }
   function railOpen(on) {
     rail.classList.toggle('open', on);
-    railTab.setAttribute('aria-expanded', on ? 'true' : 'false');
+    railPill.classList.toggle('on', on);
+    railPill.setAttribute('aria-expanded', on ? 'true' : 'false');
     if (on) showUI();
   }
-  railTab.addEventListener('click', function () { railOpen(!rail.classList.contains('open')); });
+  railPill.addEventListener('click', function () { railOpen(!rail.classList.contains('open')); });
   document.addEventListener('pointerdown', function (e) {
     if (rail.classList.contains('open') && !(e.target.closest && e.target.closest('#rail'))) railOpen(false);
   }, true);

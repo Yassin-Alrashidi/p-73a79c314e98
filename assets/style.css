@@ -61,7 +61,7 @@ body{
 .nav:disabled{ opacity:0; pointer-events:none; }
 
 #counter{
-  position:absolute; left:0; right:0; bottom:12px;
+  position:static;
   text-align:center;
   font-size:13px;
   letter-spacing:.06em;
@@ -239,22 +239,31 @@ body{
 .pg img{ display:block; width:100%; height:100%; object-fit:cover; -webkit-user-drag:none; }
 .stf__parent{ margin:0 auto; box-shadow:0 8px 26px rgba(0,0,0,.42), 0 0 2px rgba(0,0,0,.35); background:#fff; }
 
-/* section rail: thin strip on the right edge, thumb reach, hides with the bar */
+/* section rail: the trigger is a pill in the bottom bar, the drawer opens from the right */
+#bottomBar{
+  position:absolute; left:0; right:0;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+  display:flex; align-items:center; justify-content:center; gap:12px;
+  padding:0 14px; z-index:20; pointer-events:none;
+}
+#bottomBar > *{ pointer-events:auto; }
+#railPill{
+  display:flex; align-items:center; gap:7px;
+  min-height:44px; min-width:44px; padding:0 16px;
+  border:0; border-radius:22px; cursor:pointer;
+  background:#014423; color:#f7f4ee;
+  font-family:inherit; font-size:13.5px; font-weight:600; letter-spacing:.01em;
+  box-shadow:0 2px 8px rgba(0,0,0,.18);
+  transition:transform .12s ease, background .12s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+#railPill svg{ width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; opacity:.85; }
+#railPill:active{ transform:scale(.95); background:#012f18; }
+#railPill.on{ background:#012f18; }
 .rail{
   position:fixed; right:0; top:50%; transform:translateY(-50%);
   display:flex; align-items:center; z-index:7;
-  transition:opacity .18s ease;
 }
-#stage.ui-hidden .rail{ opacity:0; pointer-events:none; }
-.rail-tab{
-  width:22px; height:78px; padding:0; border:0; cursor:pointer;
-  border-radius:10px 0 0 10px;
-  background:rgba(1,68,35,.92); color:#f7f4ee;
-  display:flex; align-items:center; justify-content:center;
-  box-shadow:-1px 0 6px rgba(0,0,0,.12);
-}
-.rail-tab svg{ width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; transition:transform .18s ease; }
-.rail.open .rail-tab svg{ transform:rotate(180deg); }
 .rail-body{
   width:0; overflow:hidden; background:#f7f4ee;
   border:1px solid rgba(1,68,35,.20); border-right:0;
@@ -272,4 +281,5 @@ body{
 .rail-item .en{ font-size:9px; letter-spacing:1.2px; text-transform:uppercase; color:rgba(20,20,15,.45); }
 .rail-item.on{ color:#014423; font-weight:700; background:rgba(1,68,35,.07); }
 .rail-item.on::before{ content:""; width:3px; height:14px; background:#014423; border-radius:2px; margin-inline-end:6px; }
-@media print{ .rail{ display:none !important; } }
+@media (min-width:900px){ #railPill{ font-size:12.5px; } }
+
