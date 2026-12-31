@@ -83,49 +83,51 @@
   Turn.prototype.drawSheet = function (front, back, under, x0, p) {
     var c = this.ctx, w = this.pw, h = this.ph;
     var fold = x0 + w * (1 - p);
-    /* what is underneath */
-    if (under !== null) this.drawPage(under, x0, false);
-    /* the flat part of the sheet still lying down */
+    if (under !== null && under !== undefined) this.drawPage(under, x0, false);
     if (fold > x0) {
       c.save(); c.beginPath(); c.rect(x0, 0, fold - x0, h); c.clip();
       this.drawPage(front, x0, false);
-      /* shadow the fold throws on the page */
-      var g = c.createLinearGradient(fold - Math.min(70, (fold - x0) * 0.5), 0, fold, 0);
-      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.26)');
-      c.fillStyle = g; c.fillRect(Math.max(x0, fold - 70), 0, Math.min(70, fold - x0), h);
+      var g = c.createLinearGradient(fold - Math.min(80, (fold - x0) * 0.6), 0, fold, 0);
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.22)');
+      c.fillStyle = g; c.fillRect(Math.max(x0, fold - 80), 0, Math.min(80, fold - x0), h);
       c.restore();
     }
-    /* the curled part: mirrored back of the sheet, rolled toward the fold */
-    var span = w * p;
-    if (span > 1) {
-      var roll = Math.min(span, w);
+    var roll = Math.min(w * p, w);
+    if (roll <= 1) return;
+    var backImg = (back !== null && back !== undefined) ? this.imgs[back] : null;
+    var n = STRIPS, i, s0, s1, dx0, dx1, dw, destX, bulge, shade;
+    c.save();
+    c.beginPath(); c.rect(Math.max(x0, fold - roll), 0, roll, h); c.clip();
+    for (i = 0; i < n; i++) {
+      s0 = i / n; s1 = (i + 1) / n;
+      dx0 = roll * s0; dx1 = roll * s1; dw = dx1 - dx0;
+      if (dw < 0.5) continue;
+      destX = fold - dx1;
+      /* the sheet bulges as it rolls, most at the fold, flattening to the outer edge */
+      bulge = Math.sin(Math.PI * clamp(s0 * 1.15, 0, 1)) * 9 * (0.4 + 0.6 * p);
       c.save();
-      c.beginPath(); c.rect(Math.max(x0, fold - roll), 0, roll, h); c.clip();
-      /* strips: compress the far edge into the roll */
-      var n = STRIPS;
-      for (var i = 0; i < n; i++) {
-        var s0 = i / n, s1 = (i + 1) / n;             /* position along the sheet from the fold */
-        var dx0 = roll * s0, dx1 = roll * s1;
-        var sx = fold - dx0, sw = dx1 - dx0;
-        var srcX = w - dx0, srcW = dx0 - dx1;          /* source in page coords, mirrored */
-        if (srcW <= 0.4) continue;
-        /* the roll darkens as it turns away from the light */
-        var k = 0.10 + 0.55 * Math.sin(Math.PI * clamp(s0 + 0.06, 0, 1)) * (1 - 0.35 * p);
-        c.save();
-        c.beginPath(); c.rect(sx - sw, 0, sw, h); c.clip();
-        c.translate(fold, 0); c.scale(-1, 1);
-        if (back !== null && back !== undefined) this.drawPage(back, 0, false);
-        else { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); }
-        c.restore();
-        c.fillStyle = 'rgba(24,32,26,' + k.toFixed(3) + ')';
-        c.fillRect(sx - sw, 0, sw, h);
+      c.beginPath(); c.rect(destX, 0, dw, h); c.clip();
+      if (backImg && backImg.complete && backImg.naturalWidth) {
+        c.translate(destX + dw, 0); c.scale(-1, 1);
+        c.drawImage(backImg, w - dx1, 0, dw, h, 0, -bulge, dw, h + bulge * 2);
+      } else {
+        c.fillStyle = '#fff'; c.fillRect(destX, 0, dw, h);
       }
-      /* a soft edge along the roll */
-      var g2 = c.createLinearGradient(fold - roll, 0, fold, 0);
-      g2.addColorStop(0, 'rgba(0,0,0,0.10)'); g2.addColorStop(1, 'rgba(0,0,0,0.34)');
-      c.fillStyle = g2; c.fillRect(Math.max(x0, fold - roll), 0, roll, h);
       c.restore();
+      shade = 0.04 + 0.20 * Math.sin(Math.PI * clamp(s0, 0, 1)) * (0.5 + 0.5 * p);
+      c.fillStyle = 'rgba(22,30,24,' + shade.toFixed(3) + ')';
+      c.fillRect(destX, 0, dw, h);
     }
+    /* light along the roll, then the shadow the fold casts */
+    var gl = c.createLinearGradient(Math.max(x0, fold - roll), 0, fold, 0);
+    gl.addColorStop(0, 'rgba(255,255,255,0)');
+    gl.addColorStop(0.72, 'rgba(255,255,255,' + (0.10 * p).toFixed(2) + ')');
+    gl.addColorStop(1, 'rgba(255,255,255,' + (0.22 * p).toFixed(2) + ')');
+    c.fillStyle = gl; c.fillRect(Math.max(x0, fold - roll), 0, roll, h);
+    var gd = c.createLinearGradient(fold - Math.min(18, roll), 0, fold, 0);
+    gd.addColorStop(0, 'rgba(0,0,0,0)'); gd.addColorStop(1, 'rgba(0,0,0,0.30)');
+    c.fillStyle = gd; c.fillRect(fold - Math.min(18, roll), 0, Math.min(18, roll), h);
+    c.restore();
   };
 
   Turn.prototype.drawSpread = function (pair, mirror) {
