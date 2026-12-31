@@ -20,7 +20,7 @@
   var sheetBody = document.getElementById('sheetBody');
   var toastEl = document.getElementById('toast');
 
-  function src(i) { return 'pages/' + (i < 9 ? '0' : '') + (i + 1) + '.webp'; }
+  function src(i) { return 'pages/' + (i < 9 ? '0' : '') + (i + 1) + '.webp' + (window.__V ? '?v=' + window.__V : ''); }
   var urls = [];
   for (var i = 0; i < COUNT; i++) urls.push(src(i));
 
@@ -317,7 +317,7 @@
   function loadSearch() {
     if (searchData) return Promise.resolve(searchData);
     if (searchReq) return searchReq;
-    searchReq = fetch('assets/search.json').then(function (r) { return r.json(); })
+    searchReq = fetch('assets/search.json' + (window.__V ? '?v=' + window.__V : '')).then(function (r) { return r.json(); })
       .then(function (j) { searchData = j; return j; })
       .catch(function () { searchData = { pages: [] }; return searchData; });
     return searchReq;
