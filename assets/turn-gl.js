@@ -37,7 +37,8 @@
     '  float py = oy + (RY - oy) * k;',
     '  v_uv = vec2(a_pos.x / u_size.x, a_pos.y / u_size.y);',
     '  v_phi = a_phi;',
-    '  gl_Position = vec4(px / u_book.x * 2.0 - 1.0, 1.0 - py / u_book.y * 2.0, 0.0, 1.0);',
+    '  float dz = clamp(0.5 - Z / (2.0 * u_size.x), 0.0, 1.0);',
+    '  gl_Position = vec4(px / u_book.x * 2.0 - 1.0, 1.0 - py / u_book.y * 2.0, dz, 1.0);',
     '}'
   ].join('\n');
 
@@ -46,11 +47,14 @@
     'uniform sampler2D u_tex;',
     'uniform float u_hasTex;',
     'uniform vec3 u_paperA, u_paperB, u_dark, u_light;',
+    'uniform vec2 u_ruv;',
+    'uniform vec2 u_bx;',
+    'uniform float u_cw;',
     'varying vec2 v_uv;',
     'varying float v_phi;',
     'void main(){',
     '  vec3 paper = mix(u_paperA, u_paperB, v_uv.x);',
-    '  float front = step(v_phi, 1.5707963) * u_hasTex;',
+    '  float front = step(v_phi, 0.95) * u_hasTex;',
     '  vec3 col = mix(paper, texture2D(u_tex, v_uv).rgb, front);',
     '  float v = v_uv.y, g;',
     '  if (v < 0.15) g = mix(0.55, 0.09, v / 0.15);',
@@ -58,13 +62,21 @@
     '  else if (v < 0.62) g = -0.92;',
     '  else if (v < 0.85) g = mix(-0.92, 0.09, (v - 0.62) / 0.23);',
     '  else g = mix(0.09, 0.55, (v - 0.85) / 0.15);',
-    '  float tone = 0.0;',
+    '  col = mix(col, g > 0.0 ? u_dark : u_light, abs(g) * (v_phi > 0.0 ? 0.0 : 1.0));',
+    /* light on the cylinder: the normal turns with the bend, so the value
+       travels across the roll instead of clamping to one flat tone */
     '  if (v_phi > 0.0) {',
-    '    float dk = clamp(1.18 * (1.0 - cos(v_phi)) * 0.5, 0.03, 0.80);',
-    '    float crest = max(0.0, 1.0 - abs(v_phi - 1.9));',
-    '    tone = min(0.86, dk + 0.132 * crest);',
+    '    float u = clamp((gl_FragCoord.x / u_cw - u_bx.x) / max(0.0001, u_bx.y - u_bx.x), 0.0, 1.0);',
+    '    float lam = smoothstep(0.0, 0.88, u) * (1.0 - 0.55 * smoothstep(0.90, 1.0, u));',
+    '    col = mix(col, u_light, 0.62 * lam);',
+    '    col = mix(col, u_dark, 0.34 * pow(1.0 - lam, 2.0));',
+    /* free corner of the sheet, rounded off at both ends of the roll edge */
+    '    float ru = u_ruv.x, rv = u_ruv.y;',
+    '    vec2 qt = vec2((v_uv.x - (1.0 - ru)) / ru, (v_uv.y - rv) / rv);',
+    '    if (qt.x > 0.0 && qt.y < 0.0 && length(qt) > 1.0) discard;',
+    '    vec2 qb = vec2((v_uv.x - (1.0 - ru)) / ru, (v_uv.y - (1.0 - rv)) / rv);',
+    '    if (qb.x > 0.0 && qb.y > 0.0 && length(qb) > 1.0) discard;',
     '  }',
-    '  col = mix(col, g > 0.0 ? u_dark : u_light, abs(g) * tone);',
     '  gl_FragColor = vec4(col, 1.0);',
     '}'
   ].join('\n');
@@ -141,7 +153,7 @@
     this.canvas.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;display:block;';
     this.stage.appendChild(this.canvas);
     host.appendChild(this.stage);
-    this.gl = this.canvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: true, depth: false, preserveDrawingBuffer: false })
+    this.gl = this.canvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: true, depth: true, preserveDrawingBuffer: false })
       || this.canvas.getContext('experimental-webgl', { alpha: true, antialias: true });
     if (!this.gl) throw new Error('no webgl');
     this.prog = compile(this.gl, VERT, FRAG);
@@ -160,7 +172,7 @@
     this.texList = [];
     this.buf = this.gl.createBuffer();
     this.sbuf = this.gl.createBuffer();
-    this.M = 40;
+    this.M = 72;
     this.mesh = new Float32Array(this.M * 36 + 36);
     this.sverts = new Float32Array(12);
     this.gl.disable(this.gl.DEPTH_TEST);
@@ -273,8 +285,13 @@
     if (dir > 0) {
       var cur = this.visible(this.page), nxt = this.visible(this.step(1));
       if (!this.spread) {
-        this.setSrc(this.underImgs[0], this.srcOf(nxt[0]), 0);
-        this.setSrc(this.underImgs[1], '', 0);
+        /* left of the fold the page being turned is still flat on the book;
+           right of it the next page shows through */
+        var xe = pw * (1 - t);
+        this.setSrc(this.underImgs[0], this.srcOf(cur[0]), 0);
+        this.setSrc(this.underImgs[1], this.srcOf(nxt[0]), 0);
+        this.underImgs[0].style.clipPath = 'inset(0 ' + Math.max(0, pw - xe).toFixed(1) + 'px 0 0)';
+        this.underImgs[1].style.clipPath = 'inset(0 0 0 ' + Math.max(0, xe).toFixed(1) + 'px)';
         sheetSrc = this.srcOf(cur[0]); sheetLeft = 0;
       } else {
         this.setSrc(this.underImgs[0], this.srcOf(cur[0]), 0);
@@ -302,8 +319,16 @@
     this.ahead();
 
     /* same geometry as turn.js */
-    var R = Math.max(42, pw * 0.36) * (1 + 0.12 * t);
+    /* the lifted sheet winds once around a roll whose radius grows as paper
+       accumulates: nothing of it stays flat */
+    /* the fold travels with the turn and the paper winds onto a roll of
+       fixed radius, so the visible band keeps the reference's width while
+       the number of wraps grows as more of the sheet lifts */
     var f = pw * (1 - t);
+    var S = pw - f;
+    /* fixed roll that forms early and then travels with the fold: the band
+       keeps the reference's width while the number of wraps grows */
+    var R = Math.max(4, pw * 0.17 * Math.min(1, Math.max(0, (t - 0.05) / 0.35)));
     var M = this.M, i, maxX = 0;
     var arr = this.mesh;
     var stride = 6;
@@ -311,12 +336,15 @@
     var phiAt = [];
     var surfX = [], surfZ = [];
     for (i = 0; i <= M; i++) {
-      var x = pw * i / M, phi = 0, X = x, Z = 0;
-      if (x > f) { phi = (x - f) / R; X = f + R * Math.sin(phi); Z = R * (1 - Math.cos(phi)); if (X > maxX) maxX = X; }
+      /* nothing of the roll reaches left of the fold: the winding stops at
+         half a turn and the rest of the sheet sits on top of the roll */
+      var phi = Math.min(Math.PI, (S * i / M) / R);
+      var X = f + R * Math.sin(phi), Z = R * (1 - Math.cos(phi));
+      if (X > maxX) maxX = X;
       phiAt.push(phi); surfX.push(X); surfZ.push(Z);
     }
     for (i = 0; i < M; i++) {
-      var x0 = pw * i / M, x1 = pw * (i + 1) / M;
+      var x0 = f + S * i / M, x1 = f + S * (i + 1) / M;
       /* two triangles: (x0,0) (x1,0) (x1,h)  and (x0,0) (x1,h) (x0,h) */
       var v = [[x0, 0, i], [x1, 0, i + 1], [x1, h, i + 1], [x0, 0, i], [x1, h, i + 1], [x0, h, i]];
       for (var k = 0; k < 6; k++) {
@@ -332,9 +360,13 @@
     var tilt = (this.tilt || 0) * Math.sin(Math.PI * t);
 
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.disable(gl.DEPTH_TEST);
     this.shadows(sheetLeft, f, t);
 
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(true);
     gl.useProgram(this.prog);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
     gl.bufferData(gl.ARRAY_BUFFER, arr.subarray(0, n), gl.DYNAMIC_DRAW);
@@ -349,10 +381,15 @@
     gl.uniform1f(this.u.u_rot, tilt);
     gl.uniform1f(this.u.u_D, 1800);
     gl.uniform2f(this.u.u_size, pw, h);
-    gl.uniform3f(this.u.u_paperA, 0.984, 0.969, 0.933);
-    gl.uniform3f(this.u.u_paperB, 0.937, 0.914, 0.863);
+    gl.uniform3f(this.u.u_paperA, 0.998, 0.997, 0.994);
+    gl.uniform3f(this.u.u_paperB, 0.988, 0.987, 0.981);
     gl.uniform3f(this.u.u_dark, 0.078, 0.102, 0.078);
     gl.uniform3f(this.u.u_light, 1.0, 0.992, 0.969);
+    var rr = Math.max(6, pw * 0.045);
+    gl.uniform2f(this.u.u_ruv, rr / pw, rr / h);
+    var cw = this.canvas.width, sc = cw / this.W;
+    gl.uniform2f(this.u.u_bx, (sheetLeft + f) * sc, (sheetLeft + f + R) * sc);
+    gl.uniform1f(this.u.u_cw, cw);
     if (this._tex) {
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this._tex);
@@ -385,11 +422,11 @@
       gl.uniform4f(this.su.u_stops, stops[0], stops[1], stops[2], stops[3]);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     }.bind(this);
-    /* roll shadow on the page underneath */
-    band(left + f - pw * 0.35, pw, 0.26 * mid, [0, 0, 0.16, 0.04]);
-    /* lifted sheet on the page underneath, and the contact line at the spine side */
-    band(left + Math.max(0, this._edgeX) - 10, 64, 0.40 * Math.min(1, t * 3), [0.18, 0.135, 0.09, 0.045]);
-    band(left + Math.max(0, this._edgeX) - 56, 56, 0.30 * Math.min(1, t * 3), [0, 0.06, 0.12, 0.16]);
+    /* the shadow is cast by the roll at the fold and travels with it */
+    var reach = Math.max(40, (pw - f) * 0.62);
+    band(left + f - reach, reach, 0.24 * mid + 0.07, [0, 0.035, 0.16, 0.05]);
+    band(left + f - 16, 40, 0.22 * mid + 0.05, [0.40, 0.26, 0.10, 0.02]);
+    band(left + f - 4, Math.min(pw - f, 70), 0.26 * Math.min(1, t * 2.6), [0.16, 0.12, 0.07, 0.03]);
   };
 
   function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
