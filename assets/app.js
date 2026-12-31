@@ -78,7 +78,8 @@
       return;
     }
     if (flip) { try { flip.destroy(); } catch (e) {} flip = null; host.innerHTML = ''; }
-    flip = new St.PageFlip(host, {
+    var Ctor = (St.PageFlipGL && St.PageFlipGL.supported() && !/nogl/.test(location.search)) ? St.PageFlipGL : St.PageFlip;
+    try { flip = new Ctor(host, {
       width: sizes.pw,
       height: sizes.ph,
       size: 'fixed',
@@ -94,7 +95,7 @@
       useMouseEvents: window.innerWidth / window.innerHeight <= 1.05,
       disableFlipByClick: true,
       startPage: page
-    });
+    }); } catch (e) { flip = new St.PageFlip(host, { width: sizes.pw, height: sizes.ph, size: 'fixed', autoSize: true, showCover: true, usePortrait: window.innerWidth / window.innerHeight <= 1.05, drawShadow: true, maxShadowOpacity: 0.45, flippingTime: 650, swipeDistance: 20, mobileScrollSupport: true, showPageCorners: false, useMouseEvents: window.innerWidth / window.innerHeight <= 1.05, disableFlipByClick: true, startPage: page }); }
     window.__flip = flip;
     flip.on('flip', function (e) {
       flipSeq++;
