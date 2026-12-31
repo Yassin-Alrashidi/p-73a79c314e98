@@ -1,8 +1,8 @@
 (function () {
   'use strict';
 
-  var COUNT = 26;
-  var RATIO = 842 / 595;
+  var COUNT = 9;
+  var RATIO = 1684 / 1190;
   var STORE = 'pz_menu_v1';
 
   var stage = document.getElementById('stage');
@@ -311,7 +311,7 @@
               hits.push({ n: p.n - 1, s: raw.slice(from, from + 90) });
             }
           });
-          if (!hits.length) { out.innerHTML = '<div class="none">Nothing found. The menu pages are pictures, so search reads text off them and can miss words.</div>'; return; }
+          if (!hits.length) { out.innerHTML = '<div class="none">Nothing found. Try another spelling or a shorter word.</div>'; return; }
           out.innerHTML = hits.slice(0, 40).map(function (h2) {
             return '<div class="r" data-i="' + h2.n + '"><b>Page ' + (h2.n + 1) + '</b><small>' + escapeHtml(h2.s) + '</small></div>';
           }).join('');

@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+# Builds the Potela Zone menu book pages as HTML, one file per page.
+import json, os, html
+
+OUT = os.path.dirname(os.path.abspath(__file__))
+FONTS = "../fonts"
+
+GREEN = "#2F6B4F"
+GREEN_D = "#255A41"
+CREAM = "#FBF7EE"
+ORANGE = "#E08A2E"
+RED = "#D8324A"
+
+def esc(s): return html.escape(s)
+
+def rows(items):
+    out = []
+    for it in items:
+        name = it["n"]
+        sub = it.get("s")
+        prices = it["p"]
+        new = it.get("new")
+        plist = prices if isinstance(prices, list) else [prices]
+        heads = it.get("h")
+        cells = []
+        for i, p in enumerate(plist):
+            head = f'<span class="ph">{esc(heads[i])}</span>' if heads else ''
+            cells.append(f'<span class="pc">{head}<span class="pv"><i>LE.</i>{esc(p)}</span></span>')
+        tag = '<span class="new">NEW</span>' if new else ''
+        out.append(
+            '<div class="row">'
+            f'<div class="pr">{"".join(cells)}</div>'
+            f'<div class="nm">{tag}{esc(name)}'
+            + (f'<span class="sub">{esc(sub)}</span>' if sub else '')
+            + '</div></div>')
+    return "\n".join(out)
+
+def section(ar, en, items, extra="", grow=True):
+    cls = "sec" if grow else "sec auto"
+    return (f'<section class="{cls}"><div class="pill"><span class="ar">{esc(ar)}</span>'
+            f'<span class="en">{esc(en)}</span></div><div class="rows">{rows(items)}</div>{extra}</section>')
+
+def page(title, body, cls="", footer=True):
+    foot = ('<div class="foot"><span>POTELA ZONE</span><span class="pn"></span></div>') if footer else ''
+    return f'''<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8">
+<style>
+@font-face{{font-family:Baloo;src:url({FONTS}/BalooBhaijaan2[wght].ttf)}}
+@font-face{{font-family:Archivo;src:url({FONTS}/Archivo[wght].ttf)}}
+@font-face{{font-family:ArchivoBlack;src:url({FONTS}/ArchivoBlack-Regular.ttf)}}
+@font-face{{font-family:Inter;src:url({FONTS}/Inter[opsz,wght].ttf)}}
+*{{box-sizing:border-box;margin:0;padding:0}}
+html,body{{width:1190px;height:1684px}}
+body{{background:{CREAM};font-family:Baloo,sans-serif;-webkit-font-smoothing:antialiased}}
+.sheet{{position:relative;width:1190px;height:1684px;padding:70px 76px 62px;display:flex;flex-direction:column;
+  background:
+    repeating-linear-gradient(45deg, rgba(47,107,79,.028) 0 2px, rgba(47,107,79,0) 2px 7px),
+    {CREAM};}}
+.frame{{position:absolute;inset:34px;border:2px solid {GREEN};border-radius:10px;pointer-events:none}}
+.frame:after{{content:"";position:absolute;inset:9px;border:1px solid rgba(47,107,79,.42);border-radius:6px}}
+.rule{{display:flex;gap:9px;justify-content:center;margin:2px 0 0}}
+.rule i{{width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;border-top:12px solid {GREEN};display:block}}
+.rule i:nth-child(2n){{border-top-color:{ORANGE}}}
+.tri-top{{position:absolute;top:48px;left:0;right:0}}
+.tri-bot{{position:absolute;bottom:48px;left:0;right:0}}
+
+.sec{{flex:1;display:flex;flex-direction:column;justify-content:flex-start;margin-bottom:34px}}
+.sec.auto{{flex:0 0 auto;margin-top:6px}}
+.sec:last-of-type{{margin-bottom:0}}
+.rows{{flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:26px}}
+.pill{{display:flex;direction:ltr;align-items:center;justify-content:space-between;
+  background:{GREEN};border-radius:54px;height:122px;padding:0 46px;margin-bottom:34px;
+  box-shadow:0 2px 0 rgba(0,0,0,.06)}}
+.pill .ar{{font-family:Baloo;font-weight:800;font-size:60px;color:#fff;line-height:1}}
+.pill .en{{font-family:ArchivoBlack;font-size:38px;letter-spacing:1px;color:#fff;text-transform:uppercase}}
+
+.row{{display:flex;direction:ltr;align-items:center;justify-content:space-between;
+  padding:20px 6px 20px;border-bottom:1px dashed rgba(47,107,79,.28)}}
+.row:last-child{{border-bottom:0}}
+.pr{{display:flex;gap:18px;align-items:flex-start;padding-top:4px;min-width:210px}}
+.pc{{display:flex;flex-direction:column;align-items:flex-start;gap:2px}}
+.ph{{font-family:Baloo;font-weight:600;font-size:20px;color:#6C8474;line-height:1}}
+.pv{{font-family:Inter;font-weight:700;font-size:39px;color:{GREEN};line-height:1.1;font-variant-numeric:tabular-nums}}
+.pv i{{font-style:normal;font-size:22px;font-weight:700;margin-left:1px;color:{GREEN}}}
+.nm{{flex:1;text-align:right;font-family:Baloo;font-weight:800;font-size:49px;color:#20342A;line-height:1.25;
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px}}
+.sub{{display:block;width:100%;font-family:Baloo;font-weight:500;font-size:27px;color:#6C8474;line-height:1.5;margin-top:4px}}
+.new{{font-family:Inter;font-weight:700;font-size:17px;letter-spacing:.5px;color:#fff;background:{RED};
+  border-radius:12px 12px 12px 3px;padding:4px 9px 3px;line-height:1}}
+
+.cover{{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%}}
+.cover .card{{width:730px;border-radius:26px;overflow:hidden;box-shadow:0 10px 30px rgba(32,52,42,.18)}}
+.cover .card img{{display:block;width:100%}}
+.cover .tag{{margin-top:34px;font-family:ArchivoBlack;font-size:26px;letter-spacing:3px;color:{GREEN};text-transform:uppercase}}
+.cover .ar-tag{{margin-top:10px;font-family:Baloo;font-weight:600;font-size:26px;color:#6C8474}}
+
+.back{{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:28px}}
+.back .logo{{width:560px;border-radius:30px;overflow:hidden;box-shadow:0 8px 26px rgba(32,52,42,.16)}}
+.back .logo img{{display:block;width:100%}}
+.back .t{{font-family:ArchivoBlack;font-size:30px;letter-spacing:2px;color:{GREEN}}}
+
+.foot{{position:absolute;bottom:56px;left:0;right:0;display:flex;justify-content:center;gap:14px;
+  font-family:ArchivoBlack;font-size:15px;letter-spacing:2px;color:rgba(47,107,79,.55)}}
+</style></head><body><div class="sheet {cls}">
+<div class="frame"></div>
+{body}
+</div></body></html>'''
+
+def rules():
+    return '<div class="rule">' + '<i></i>'*13 + '</div>'
+
+# ---------------- content ----------------
+meals = [
+ {"n":"وجبات استربس","s":"ري بلمنت + لومه + فرايز","p":["150","250","330"],"h":["3 قطع","6 قطع","9 قطع"]},
+ {"n":"وجبات ناشفيل","s":"فرايز + كلو سلو","p":["170","270","350"],"h":["3 قطع","6 قطع","9 قطع"],"new":True},
+ {"n":"تشيكن وينجز","s":"6 اجنحة + ماك + مشروب","p":"190"},
+ {"n":"طاسة ناشفيل تشيكن","s":"قطع استربس ناشفيل وميكس جبن + 2 عيش بلدي","p":["80","160"],"h":["وسط","كبير"],"new":True},
+ {"n":"طاسة سجق","s":"سجق بالفلفل الوان و بصل وميكس جبن + 2 عيش بلدي","p":["80","150"],"h":["وسط","كبير"],"new":True},
+ {"n":"طاسة بسطرمه","s":"كريمي بسطرمه وميكس جبن + 2 عيش بلدي","p":["90","160"],"h":["وسط","كبير"],"new":True},
+]
+sandwich = [
+ {"n":"فاير زون","s":"فرايز ناشفيل + كول سلو + خس + فلفل هالبينو / صوص فاير + شيدر + بطاطس","p":"160","new":True},
+ {"n":"شيتوس تشيكن","s":"فرايز كريسبي + خس + شيدر + سموث شيز / خيار مخلل + صوص ناوزالد ابلند + بطاطس","p":"150"},
+ {"n":"كلاسيك بيف","s":"اسمماش + خس + خيار مخلل / صوص تيكساس + شيدر","p":"170"},
+ {"n":"كلاسيك تشيكن","s":"فرايز كريسبي + خس + خيار مخلل / صوص امود + شيدر + تركي مدخن + فرايز","p":"150"},
+]
+pasta = [
+ {"n":"ماك اند تشيز","s":"مكرونة + صوص شيدر","p":"75"},
+ {"n":"تشيزي زون","s":"ماك اند تشيز + بطاطس + فرايز استربس + صوص","p":"150"},
+ {"n":"الفريدو","s":"مكرونة ببا + لحم + بصل + مشروم / وايت صوص + فرايز جبل","p":"130"},
+ {"n":"بوتلد زون","s":"مكرونة فيتوتشيني + فرايز بتوابل الكاجن / وايت صوص + فلفل احمر","p":"160"},
+ {"n":"ماك سجق","s":"ماك اند تشيز + سجق + فلفل الوان","p":"120","new":True},
+]
+dessert = [ {"n":"طاجن بطاطا","p":"35"} ]
+wraps = [
+ {"n":"ناشفيل راب","s":"ناشفيل + خس + شيدر / هالبينو + عيش سوري","p":"100","new":True},
+ {"n":"كرسبي راب","s":"فرايز كريسبي + خس + شيدر / صوص باربيكيو + عيش سوري","p":"85"},
+ {"n":"فاهيتا راب","s":"فرايز فاهيتا مشوية + فلفل الوان + بصل / شيدر + صوص باربيكيو + عيش سوري","p":"80"},
+ {"n":"زنجر راب","s":"فرايز زنجر + بطاطس + خس + شيدر / صوص زنجر + عيش سوري","p":"90"},
+ {"n":"فرايز راب","s":"بطاطس + كاتشب ومايونيز + عيش سوري","p":"40"},
+ {"n":"فرايز موتزرايلد راب","s":"بطاطس + جبنة موتزرايلا / كاتشب ومايونيز + عيش سوري","p":"55"},
+]
+kumpir = [
+ {"n":"كومبير كرسبي","s":"بطاطس مشوي +زبدة / ميكس ليزر + فرايز كرسبي","p":"100"},
+ {"n":"كومبير ميكس تشيز","s":"بطاطس مشوي +زبدة + ميكس تشيز","p":"80"},
+ {"n":"كومبير بوتيلد","s":"بطاطس مشوي +زبدة / ميكس ليزر + ميكس مدخن","p":"100"},
+ {"n":"كومبير فاهيتا","s":"بطاطس مشوي +زبدة / ميكس ليزر + فرايز فاهيتا","p":"120"},
+]
+fries = [
+ {"n":"فرايز صغير","p":"25"},
+ {"n":"فرايز كبير","p":"40"},
+ {"n":"فرايز شيدر","p":"75"},
+ {"n":"كرسبي فرايز","p":"100"},
+ {"n":"فرايز شيتوس","s":"فرايز كرسبي + استربس + صوص شيدر + شيتوس + صوص ليكساس","p":"120"},
+]
+fattah = [
+ {"n":"ناشفيل فته","p":"130","new":True},
+ {"n":"فاهيتا فته","p":"110"},
+]
+extras = [
+ {"n":"هاليبينو","p":"15"},
+ {"n":"كرسبي","p":"35"},
+ {"n":"موتزرايلد","p":"20"},
+ {"n":"شيتوس","p":"15"},
+ {"n":"خيار مخلل","p":"10"},
+ {"n":"شيدر صوص","p":"25"},
+ {"n":"توميه","p":"10"},
+ {"n":"وينجز","p":"70"},
+ {"n":"كلوسلو","p":"20"},
+ {"n":"صوص من اختيارك","s":"باربيكيو - سويت شيلي - رانش - تيكساس - ثاوزند ايلند","p":"10"},
+]
+
+pages = {
+ "02_meals": page("meals", section("وجبات","Meals",meals), footer=False),
+ "03_sandwich": page("sandwich", section("ساندوتش","Sandwich",sandwich), footer=False),
+ "04_pasta": page("pasta", section("مكرونة","Pasta",pasta) + section("الحلو","Dessert",dessert, grow=False), footer=False),
+ "05_wraps": page("wraps", section("راب","Wraps",wraps), footer=False),
+ "06_kumpir": page("kumpir", section("كومبير","Kumpir",kumpir), footer=False),
+ "07_fries": page("fries", section("بطاطس","Fries",fries) + section("فتة","Fattah",fattah, grow=False), footer=False),
+ "08_extras": page("extras", section("اضافات","Extras",extras), footer=False),
+}
+
+# cover
+cover = page("cover", '''
+<div class="cover">
+  <div class="card"><img src="brand.png" alt=""></div>
+  <div class="tag">Pasta &amp; Potatoes</div>
+</div>''', cls="cover-page", footer=False)
+pages["01_cover"] = cover
+
+# back: reuse the brand card's logo area only
+back = page("back", '''
+<div class="back">
+  <div class="logo"><img src="bear.png" alt=""></div>
+  <div class="t">POTELA ZONE</div>
+</div>''', cls="back-page", footer=False)
+pages["09_back"] = back
+
+for name, doc in pages.items():
+    with open(os.path.join(OUT, name + ".html"), "w") as f:
+        f.write(doc)
+print("wrote", len(pages), "pages")

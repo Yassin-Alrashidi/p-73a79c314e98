@@ -130,7 +130,8 @@ body{
 .ico svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
 .ico:hover{ background:rgba(255,255,255,.12); }
 .ico.off{ color:#7d7d7d; }
-#pager{ display:inline-flex; align-items:center; gap:4px; margin:0 6px; }
+#pager{ display:inline-flex; align-items:center; gap:4px; margin:0 6px; white-space:nowrap; flex:none; }
+#pgTotal{ white-space:nowrap; font-size:12px; }
 #pgInput{
   width:34px; height:24px; text-align:center;
   background:#fff; color:#222; border:0; border-radius:3px;

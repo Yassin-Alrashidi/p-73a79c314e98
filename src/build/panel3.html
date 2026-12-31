@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<style>
+  @page { margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 620px; height: 1830px; }
+  body {
+    background: #ffffff;
+    font-family: "Noto Kufi Arabic", "DejaVu Sans", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .sheet { width: 620px; min-height: 1830px; padding: 12px 10px; display: flex; flex-direction: column; gap: 16px; }
+  .card { flex: none; }
+
+  .card { border-radius: 44px; position: relative; overflow: hidden; padding-bottom: 14px; }
+  .card.green { background: #3B6F54; border: 2px solid #ffffff; }
+  .card.cream { background: #FAFBFA; border: 2px solid #dfe4de; }
+
+  .pill {
+    margin: 20px auto 0; width: 532px; height: 76px; border-radius: 38px;
+    display: flex; direction: ltr; align-items: center; justify-content: space-between; padding: 0 30px;
+  }
+  .green .pill { border: 3px solid #ffffff; }
+  .cream .pill { background: #3B6F54; }
+  .pill .en { font-family: "DejaVu Sans", sans-serif; font-weight: 700; font-size: 32px; letter-spacing: .5px; color: #fff; }
+  .pill .ar { font-weight: 700; font-size: 30px; color: #fff; }
+
+  .rows { padding: 16px 26px 0; }
+  .row { display: flex; direction: ltr; align-items: flex-start; justify-content: space-between; margin-bottom: 26px; }
+  .row .names { order: 2; }
+  .row .prices { order: 1; }
+  .names { text-align: right; flex: 1; padding-left: 8px; }
+  .nm { font-weight: 700; font-size: 24px; color: #fff; line-height: 1.5; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+  .sub { font-weight: 400; font-size: 11px; color: #ffffff; opacity: .95; line-height: 1.55; margin-top: 2px; }
+  .prices { display: flex; gap: 10px; align-items: flex-start; padding-top: 2px; }
+  .pcol { text-align: center; min-width: 62px; }
+  .ph { font-size: 11px; font-weight: 500; color: #fff; opacity: .95; margin-bottom: 1px; }
+  .pv { font-family: "DejaVu Sans", sans-serif; font-weight: 700; font-size: 22px; color: #fff; line-height: 1.2; }
+  .pv .le { font-size: 15px; font-weight: 700; }
+  .le-only { font-family: "DejaVu Sans", sans-serif; font-weight: 700; font-size: 22px; color: #fff; min-width: 74px; }
+  .le-only .le { font-size: 15px; }
+
+  .new {
+    background: #E8354D; color: #fff; border-radius: 14px 14px 14px 2px;
+    font-family: "DejaVu Sans", sans-serif; font-weight: 700; font-size: 11px;
+    padding: 3px 7px 2px; line-height: 1; white-space: nowrap;
+  }
+
+  .photo { margin: 18px 0 0 26px; }
+  .photo img { display: block; }
+
+  /* cream card */
+  .cream .nm { color: #33543F; }
+  .cream .sub { color: #4a6b57; opacity: 1; }
+  .cream .le-only { color: #33543F; }
+  .cream .row { margin-bottom: 20px; }
+  .cream .photo { margin: 2px 0 0 44px; }
+</style>
+</head>
+<body>
+<div class="sheet">
+
+  <section class="card green">
+    <div class="pill"><span class="en">Meals</span><span class="ar">وجبات</span></div>
+    <div class="rows">
+
+      <div class="row">
+        <div class="names">
+          <div class="nm">وجبات استربس</div>
+          <div class="sub">ري بلمنت + لومه + فرايز</div>
+        </div>
+        <div class="prices">
+          <div class="pcol"><div class="ph">9 قطع</div><div class="pv">330</div></div>
+          <div class="pcol"><div class="ph">6 قطع</div><div class="pv">250</div></div>
+          <div class="pcol"><div class="ph">3 قطع</div><div class="pv">150</div></div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="names">
+          <div class="nm"><span class="new">NEW</span>وجبات ناشفيل</div>
+          <div class="sub">فرايز + كلو سلو</div>
+        </div>
+        <div class="prices">
+          <div class="pcol"><div class="ph">9 قطع</div><div class="pv">350</div></div>
+          <div class="pcol"><div class="ph">6 قطع</div><div class="pv">270</div></div>
+          <div class="pcol"><div class="ph">3 قطع</div><div class="pv">170</div></div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="names">
+          <div class="nm">تشيكن وينجز</div>
+          <div class="sub">6 اجنحة + ماك + مشروب</div>
+        </div>
+        <div class="prices"><div class="le-only"><span class="le">LE.</span>190</div></div>
+      </div>
+
+      <div class="row">
+        <div class="names">
+          <div class="nm"><span class="new">NEW</span>طاسة ناشفيل تشيكن</div>
+          <div class="sub">قطع استربس ناشفيل وميكس جبن + 2 عيش بلدي</div>
+        </div>
+        <div class="prices">
+          <div class="pcol"><div class="ph">وسط</div><div class="pv"><span class="le">LE.</span>80</div></div>
+          <div class="pcol"><div class="ph">كبير</div><div class="pv"><span class="le">LE.</span>160</div></div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="names">
+          <div class="nm"><span class="new">NEW</span>طاسة سجق</div>
+          <div class="sub">سجق بالفلفل الدوان و بصل وميكس جبن + 2 عيش بلدي</div>
+        </div>
+        <div class="prices">
+          <div class="pcol"><div class="ph">وسط</div><div class="pv"><span class="le">LE.</span>80</div></div>
+          <div class="pcol"><div class="ph">كبير</div><div class="pv"><span class="le">LE.</span>150</div></div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="names">
+          <div class="nm"><span class="new">NEW</span>طاسة بسطرمه</div>
+          <div class="sub">كريمي بسطرمه وميكس جبن + 2 عيش بلدي</div>
+        </div>
+        <div class="prices">
+          <div class="pcol"><div class="ph">وسط</div><div class="pv"><span class="le">LE.</span>90</div></div>
+          <div class="pcol"><div class="ph">كبير</div><div class="pv"><span class="le">LE.</span>160</div></div>
+        </div>
+      </div>
+
+    </div>
+    <div class="photo"><img src="tray4.jpg" width="380" alt=""></div>
+  </section>
+
+  <section class="card cream">
+    <div class="pill"><span class="en">SANDWICH</span><span class="ar">ساندوتش</span></div>
+    <div class="rows">
+
+      <div class="row">
+        <div class="names">
+          <div class="nm"><span class="new">NEW</span>فاير زون</div>
+          <div class="sub">فرايز ناشفيل + كول سلو + خس + فلفل هالبينو<br>صوص فاير + شيدر + بطاطس</div>
+        </div>
+        <div class="prices"><div class="le-only"><span class="le">LE.</span>160</div></div>
+      </div>
+
+      <div class="row">
+        <div class="names">
+          <div class="nm">شيتوس تشيكن</div>
+          <div class="sub">فرايز كريسبي + خس + شيدر + سموث شيز<br>خيار مخلل + صوص ناوزالد ابلند + بطاطس</div>
+        </div>
+        <div class="prices"><div class="le-only"><span class="le">LE.</span>150</div></div>
+      </div>
+
+      <div class="row">
+        <div class="names">
+          <div class="nm">كلاسيك بيف</div>
+          <div class="sub">اسمماش + خس + خيار مخلل<br>صوص تيكساس + شيدر</div>
+        </div>
+        <div class="prices"><div class="le-only"><span class="le">LE.</span>170</div></div>
+      </div>
+
+      <div class="row">
+        <div class="names">
+          <div class="nm">كلاسيك تشيكن</div>
+          <div class="sub">فرايز كريسبي + خس + خيار مخلل<br>صوص اموند + شيدر + تركي مدخن + فرايز</div>
+        </div>
+        <div class="prices"><div class="le-only"><span class="le">LE.</span>150</div></div>
+      </div>
+
+    </div>
+    <div class="photo"><img src="burger4.jpg" width="150" alt=""></div>
+  </section>
+
+</div>
+</body>
+</html>
