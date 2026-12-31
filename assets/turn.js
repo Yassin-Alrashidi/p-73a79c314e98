@@ -228,33 +228,39 @@
       });
     }
 
-    /* curl geometry: fold travels from the free edge to the spine, the roll grows */
-    var R = Math.max(15, pw * 0.065) * (1 + 1.7 * t);
+    /* the sheet is anchored at the spine and peels from its free edge: the
+       lifted part bends over as a broad shallow curve, the fold line travels
+       left, and the next page is uncovered behind it */
+    var R = Math.max(42, pw * 0.36) * (1 + 0.12 * t);
     var f = pw * (1 - t);
-    var step = sw / R;
-    var chord = 2 * R * Math.sin(Math.min(step, Math.PI / 2) / 2) / sw * 1.06;
+    var stepA = sw / R;
+    var chord = 2 * R * Math.sin(Math.min(stepA, Math.PI / 2) / 2) / sw * 1.06;
     var maxX = 0;
     for (var i = 0; i < this.N; i++) {
-      var sl = this.slices[i], x0 = i * sw, d = x0 - f, tf, dark = 0, lite = 0;
+      var sl = this.slices[i], x0 = i * sw, d = x0 - f, tf, phi = 0;
       if (d <= 0) {
         tf = 'translate3d(' + x0.toFixed(2) + 'px,0,0)';
       } else {
-        var th = d / R;
-        var X = f + R * Math.sin(th);
-        var Z = R * (1 - Math.cos(th));
-        tf = 'translate3d(' + X.toFixed(2) + 'px,0,' + Z.toFixed(2) + 'px) rotateY(' + (-th * 180 / Math.PI).toFixed(2) + 'deg) scaleX(' + chord.toFixed(4) + ')';
+        phi = d / R;
+        var X = f + R * Math.sin(phi);
+        var Z = R * (1 - Math.cos(phi));
+        tf = 'translate3d(' + X.toFixed(2) + 'px,0,' + Z.toFixed(2) + 'px) rotateY(' + (-phi * 180 / Math.PI).toFixed(2) + 'deg) scaleX(' + chord.toFixed(4) + ')';
         if (X > maxX) maxX = X;
-        /* the roll is lit across its crest and falls into shadow on both flanks */
-        dark = clamp(0.95 * (1 - Math.cos(th)) * 0.5, 0.06, 0.72);
-        var crest = Math.max(0, 1 - Math.abs(th - 2.25) / 0.95);
-        lite = 0.92 * crest;
       }
       sl.box.style.transform = tf;
+      var dark = phi > 0 ? clamp(0.95 * (1 - Math.cos(phi)) * 0.5, 0.03, 0.72) : 0;
+      var crest = phi > 0 ? Math.max(0, 1 - Math.abs(phi - 1.9) / 1.0) : 0;
+      var lite = 0.6 * crest;
       sl.dark.style.opacity = dark.toFixed(3);
       sl.lite.style.opacity = lite.toFixed(3);
       sl.dark2.style.opacity = dark.toFixed(3);
       sl.lite2.style.opacity = lite.toFixed(3);
     }
+    this._edgeX = maxX;
+    /* a corner drag tilts the fold line away from vertical */
+    var tilt = (this.tilt || 0) * Math.sin(Math.PI * t);
+    this.curl.style.transformOrigin = '50% 50%';
+    this.curl.style.transform = tilt ? 'rotate(' + (tilt * 180 / Math.PI).toFixed(2) + 'deg)' : 'none';
 
     /* shadow the roll drops on the page underneath */
     var mid = Math.sin(Math.PI * clamp(t, 0, 1));
@@ -264,9 +270,9 @@
     this.shade.style.background = 'linear-gradient(90deg, rgba(20,26,20,0) 0%, rgba(20,26,20,0.34) 55%, rgba(20,26,20,0.12) 100%)';
     this.shade.style.opacity = (0.55 * mid).toFixed(3);
     /* shadow the lifted sheet drops on the page underneath, and the contact line at the spine side */
-    this.foldR.style.left = (sheetLeft + maxX - 14).toFixed(1) + 'px';
+    this.foldR.style.left = (sheetLeft + Math.max(0, this._edgeX) - 10).toFixed(1) + 'px';
     this.foldR.style.opacity = (0.9 * Math.min(1, t * 3)).toFixed(3);
-    this.foldL.style.left = (sheetLeft + f - 78).toFixed(1) + 'px';
+    this.foldL.style.left = (sheetLeft + Math.max(0, this._edgeX) - 96).toFixed(1) + 'px';
     this.foldL.style.opacity = (0.7 * Math.min(1, t * 3)).toFixed(3);
     void W; void self;
   };
@@ -316,6 +322,9 @@
     document.addEventListener('pointerdown', function (e) {
       if (e.target.closest && e.target.closest('#bar,#sheet,#zoom')) return;
       if (self.anim) { self.anim.cancelled = true; self.anim = null; }
+      var r = self.host.getBoundingClientRect();
+      var rel = ((e.clientY - r.top) / Math.max(1, r.height)) - 0.5;
+      self.tilt = clamp(rel * 0.55, -0.26, 0.26) * (self.spread ? -1 : 1);
       start = { x: e.clientX, y: e.clientY, t: Date.now(), dir: 0, moved: false };
     });
     document.addEventListener('pointermove', function (e) {
