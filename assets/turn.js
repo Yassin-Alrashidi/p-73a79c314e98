@@ -219,6 +219,8 @@
     /* the page image painted across the slices, one strip each */
     var bg = sheetSrc ? 'url("' + sheetSrc + '")' : 'none';
     var sw = this.sliceW;
+    /* the other side of a turning sheet is the next page, shown mirrored */
+    var backSrc = !this.spread ? (this.underImgs[0].src || '') : ((dir > 0 ? this.underImgs[1].src : this.underImgs[0].src) || '');
     if (this._bg !== sheetSrc) {
       this._bg = sheetSrc;
       this.slices.forEach(function (s, i) {
@@ -227,11 +229,21 @@
         s.front.style.backgroundPosition = (-i * sw) + 'px 0px';
       });
     }
+    if (this._bgb !== backSrc) {
+      this._bgb = backSrc;
+      this.slices.forEach(function (s, i) {
+        s.back.style.backgroundImage = backSrc ? 'url("' + backSrc + '")' : 'none';
+        s.back.style.backgroundColor = '#efe9dc';
+        s.back.style.backgroundSize = pw + 'px ' + h + 'px';
+        s.back.style.backgroundPosition = (-(pw - (i + 1) * sw)) + 'px 0px';
+      });
+    }
 
     /* the sheet is anchored at the spine and peels from its free edge: the
        lifted part bends over as a broad shallow curve, the fold line travels
        left, and the next page is uncovered behind it */
-    var R = Math.max(42, pw * 0.36) * (1 + 0.12 * t);
+    var RQ = parseFloat(((location.search.match(/[?&]r=([0-9.]+)/) || [])[1]) || '');
+    var R = Math.max(30, pw * (RQ > 0 ? RQ : 0.30)) * (1 + 0.12 * t);
     var f = pw * (1 - t);
     var stepA = sw / R;
     var chord = 2 * R * Math.sin(Math.min(stepA, Math.PI / 2) / 2) / sw * 1.06;
