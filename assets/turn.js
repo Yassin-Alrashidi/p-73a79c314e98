@@ -126,21 +126,14 @@
     this.sheet.style.display = 'none';
     this.shade.style.opacity = 0;
     this.edge.style.opacity = 0;
-    this.underImgs[1].style.display = 'none';
-    if (!this.spread) {
-      this.underImgs[0].style.left = '0px';
-      this.underImgs[0].src = this.srcOf(v[0]);
-      this.underImgs[0].style.display = 'block';
-      this.under.style.background = '#F7F3E8';
-    } else {
-      this.underImgs[0].style.left = '0px';
-      this.underImgs[0].src = this.srcOf(v[0]);
-      this.underImgs[0].style.display = 'block';
-      this.underImgs[1].style.left = this.pw + 'px';
-      this.underImgs[1].src = this.srcOf(v[1]);
-      this.underImgs[1].style.display = 'block';
-      this.under.style.background = '#F7F3E8';
-    }
+    var s0 = this.srcOf(v[0]), s1 = this.spread ? this.srcOf(v[1]) : '';
+    this.underImgs[0].style.left = '0px';
+    this.underImgs[0].src = s0 || '';
+    this.underImgs[0].style.display = s0 ? 'block' : 'none';
+    this.underImgs[1].style.left = this.pw + 'px';
+    this.underImgs[1].src = s1 || '';
+    this.underImgs[1].style.display = s1 ? 'block' : 'none';
+    this.under.style.background = '#F7F3E8';
   };
 
   /* one sheet at rotation t (0..1) heading in dir (+1 forward, -1 back) */
