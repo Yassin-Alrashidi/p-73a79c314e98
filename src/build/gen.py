@@ -184,16 +184,15 @@ pages = {
 # cover
 cover = page("cover", '''
 <div class="cover">
-  <div class="card"><img src="logo-clean.png" alt=""></div>
+  <div class="card"><img src="logo2-clean.png" alt=""></div>
   <div class="tag">Pasta &amp; Potatoes</div>
-  <div class="bottom" dir="ltr">011 532 41 579</div>
 </div>''', cls="cover-page", footer=False)
 pages["01_cover"] = cover
 
 # back: reuse the brand card's logo area only
 back = page("back", '''
 <div class="back">
-  <div class="logo"><img src="logo-clean.png" alt=""></div>
+  <div class="logo"><img src="logo2-clean.png" alt=""></div>
 </div>''', cls="back-page", footer=False)
 pages["09_back"] = back
 
