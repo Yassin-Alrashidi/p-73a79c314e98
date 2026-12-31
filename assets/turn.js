@@ -12,6 +12,8 @@
 (function () {
   'use strict';
   var N = 16;                     /* slices across the sheet */
+  /* edge shadow + crest highlight in one gradient, scaled per frame by opacity */
+  var TONE = 'linear-gradient(180deg, rgba(20,26,20,0.55) 0%, rgba(20,26,20,0.09) 15%, rgba(255,253,247,0.92) 33%, rgba(255,253,247,0.92) 62%, rgba(20,26,20,0.09) 85%, rgba(20,26,20,0.55) 100%)';
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
   function el(cls, css) {
@@ -100,22 +102,21 @@
       var box = el('tf-slice', 'position:absolute;left:0;top:0;transform-style:preserve-3d;will-change:transform;transform-origin:0 50%;');
       var f = el('tf-face tf-front', 'position:absolute;left:0;top:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background-repeat:no-repeat;');
       var b = el('tf-face tf-back', 'position:absolute;left:0;top:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;transform:rotateY(180deg);background:linear-gradient(100deg,#fbf7ee,#efe9dc);');
-      var dark = el('tf-tone', 'position:absolute;left:0;top:0;opacity:0;pointer-events:none;will-change:opacity;background:linear-gradient(180deg, rgba(20,26,20,0.55) 0%, rgba(20,26,20,0.10) 14%, rgba(20,26,20,0.06) 50%, rgba(20,26,20,0.10) 86%, rgba(20,26,20,0.55) 100%);');
-      var lite = el('tf-tone', 'position:absolute;left:0;top:0;opacity:0;pointer-events:none;will-change:opacity;background:linear-gradient(180deg, rgba(255,253,247,0) 0%, rgba(255,253,247,0.9) 30%, rgba(255,253,247,0.9) 70%, rgba(255,253,247,0) 100%);');
+      /* one tone layer per face: edge shadow and crest highlight are baked into
+         a single gradient, so a slice costs two layers instead of four */
+      var tone = el('tf-tone', 'position:absolute;left:0;top:0;opacity:0;pointer-events:none;will-change:opacity;background:' + TONE + ';');
       var bw = (i === n - 1 ? this.pw - i * sw : sw + 1) + 'px';
-      dark.style.width = bw; dark.style.height = h + 'px';
-      lite.style.width = bw; lite.style.height = h + 'px';
-      var dark2 = dark.cloneNode(false), lite2 = lite.cloneNode(false);
-      dark2.style.width = bw; dark2.style.height = h + 'px';
-      lite2.style.width = bw; lite2.style.height = h + 'px';
+      tone.style.width = bw; tone.style.height = h + 'px';
+      var tone2 = tone.cloneNode(false);
+      tone2.style.width = bw; tone2.style.height = h + 'px';
       box.style.width = bw; box.style.height = h + 'px';
       f.style.width = bw; f.style.height = h + 'px';
       b.style.width = bw; b.style.height = h + 'px';
-      f.appendChild(dark); f.appendChild(lite);
-      b.appendChild(dark2); b.appendChild(lite2);
+      f.appendChild(tone);
+      b.appendChild(tone2);
       box.appendChild(f); box.appendChild(b);
       this.curl.appendChild(box);
-      this.slices.push({ box: box, front: f, back: b, dark: dark, lite: lite, dark2: dark2, lite2: lite2 });
+      this.slices.push({ box: box, front: f, back: b, tone: tone, tone2: tone2 });
     }
     this.N = n;
     this.sliceW = sw;
@@ -286,12 +287,11 @@
       sl.box.style.transform = tf;
       var dark = phi > 0 ? clamp(0.95 * (1 - Math.cos(phi)) * 0.5, 0.03, 0.72) : 0;
       var crest = phi > 0 ? Math.max(0, 1 - Math.abs(phi - 1.9) / 1.0) : 0;
-      var lite = 0.6 * crest;
-      if (Math.abs((sl._d || -1) - dark) > 0.015) {
-        sl._d = dark; sl.dark.style.opacity = dark.toFixed(3); sl.dark2.style.opacity = dark.toFixed(3);
-      }
-      if (Math.abs((sl._l || -1) - lite) > 0.015) {
-        sl._l = lite; sl.lite.style.opacity = lite.toFixed(3); sl.lite2.style.opacity = lite.toFixed(3);
+      var tone = Math.min(0.86, dark + 0.22 * 0.6 * crest);
+      if (Math.abs((sl._d || -1) - tone) > 0.012) {
+        sl._d = tone;
+        sl.tone.style.opacity = tone.toFixed(3);
+        sl.tone2.style.opacity = tone.toFixed(3);
       }
     }
     this._edgeX = maxX;
