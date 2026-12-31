@@ -75,8 +75,13 @@
     pgTotal.textContent = '/ ' + COUNT;
   }
 
-  function build() {
+  function build(tries) {
     measure();
+    if (sizes.pw < 40 || sizes.ph < 40) {
+      tries = (tries || 0) + 1;
+      if (tries < 40) { requestAnimationFrame(function () { build(tries); }); }
+      return;
+    }
     if (flip) { try { flip.destroy(); } catch (e) {} flip = null; host.innerHTML = ''; }
     flip = new St.PageFlip(host, {
       width: sizes.pw,
@@ -87,7 +92,7 @@
       usePortrait: window.innerWidth / window.innerHeight <= 1.05,
       drawShadow: true,
       maxShadowOpacity: 0.45,
-      flippingTime: 650,
+      flippingTime: (parseInt((location.search.match(/ft=(\d+)/) || [])[1], 10) || 650),
       swipeDistance: 20,
       mobileScrollSupport: true,
       showPageCorners: false,
@@ -95,6 +100,7 @@
       disableFlipByClick: true,
       startPage: page
     });
+    window.__flip = flip;
     flip.on('flip', function (e) {
       flipSeq++;
       var prevPage = page;
@@ -111,7 +117,7 @@
       updateChrome();
       hideBoot();
     });
-    var items = [];
+    var items = [], ready = [];
     for (var k = 0; k < COUNT; k++) {
       var d = document.createElement('div');
       d.className = 'pg';
@@ -119,14 +125,20 @@
       im.src = src(k);
       im.alt = '';
       im.draggable = false;
-      im.decoding = 'async';
-      im.loading = k < 3 ? 'eager' : 'lazy';
+      im.loading = 'eager';
+      im.decoding = 'sync';
+      im.width = sizes.pw; im.height = sizes.ph;
       d.appendChild(im);
       host.appendChild(d);
       items.push(d);
+      ready.push(im.decode ? im.decode().catch(function () {}) : Promise.resolve());
     }
-    flip.loadFromHTML(items);
-    updateChrome();
+    /* every page decoded before the engine takes over: a turn must never wait on an image */
+    Promise.all(ready).then(function () {
+      if (!flip) return;
+      flip.loadFromHTML(items);
+      updateChrome();
+    });
   }
 
   function hideBoot() {
@@ -505,10 +517,7 @@
     var clear = Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.4 && dt < 900;
     if (!clear) return;
     /* wait for the engine's own release handling, then turn only if it did nothing */
-    setTimeout(function () {
-      if (flipSeq !== swFlip || page !== swPage) return;
-      go(dx < 0 ? page + 1 : page - 1);
-    }, 200);
+    /* the canvas renderer follows the finger itself; nothing to do here */
   }, true);
 
 })();
