@@ -1,6 +1,8 @@
-/* Potela turn: canvas page-curl renderer, API-compatible with the subset of
-   StPageFlip that app.js uses (loadFromHTML / flipNext / flipPrev / turnToPage /
-   getCurrentPageIndex / on / destroy). */
+/* Potela turn: canvas page-curl renderer. API matches the subset of StPageFlip
+   that app.js uses (loadFromHTML / flipNext / flipPrev / turnToPage /
+   getCurrentPageIndex / on / destroy).
+   The sheet's back face always shows the next page upright: only the geometry
+   moves, never the content. */
 (function () {
   'use strict';
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
@@ -48,7 +50,6 @@
   Turn.prototype.emit = function (ev, data) { (this.h[ev] || []).forEach(function (cb) { try { cb({ data: data }); } catch (e) {} }); };
 
   Turn.prototype.loadFromHTML = function (items) {
-    var self = this;
     items.forEach(function (d) { d.style.display = 'none'; });
     this.items = items;
     this.imgs = items.map(function (d) { return d.querySelector('img'); });
@@ -63,144 +64,124 @@
   Turn.prototype.visible = function (p) {
     if (!this.spread) return [p];
     if (p === 0) return [null, 0];
-    if (p >= this.items.length - 1) return [p - 1, p];
-    return [p, p + 1];
+    return [p, Math.min(p + 1, this.items.length - 1)];
   };
 
-  Turn.prototype.drawPage = function (i, x, mirror) {
-    if (i === null || i === undefined || i < 0 || i >= this.imgs.length) return;
-    var im = this.imgs[i], c = this.ctx, w = this.pw, h = this.ph;
-    if (!im || !im.complete || !im.naturalWidth) {
-      c.fillStyle = '#fff'; c.fillRect(x, 0, w, h); return;
-    }
-    c.save();
-    if (mirror) { c.translate(x + w, 0); c.scale(-1, 1); c.drawImage(im, 0, 0, w, h); }
-    else c.drawImage(im, x, 0, w, h);
-    c.restore();
+  Turn.prototype.step = function (dir) {
+    var last = this.items.length - 1;
+    if (!this.spread) return dir > 0 ? Math.min(this.page + 1, last) : Math.max(this.page - 1, 0);
+    if (dir > 0) return this.page === 0 ? Math.min(1, last) : Math.min(this.page + 2, last);
+    return this.page <= 1 ? 0 : this.page - 2;
   };
 
-  /* one sheet turning: front page curls away, back page comes over the top */
-  Turn.prototype.drawSheet = function (front, back, under, x0, p) {
-    var c = this.ctx, w = this.pw, h = this.ph;
-    var fold = x0 + w * (1 - p);
-    if (under !== null && under !== undefined) this.drawPage(under, x0, false);
-    if (fold > x0) {
-      c.save(); c.beginPath(); c.rect(x0, 0, fold - x0, h); c.clip();
-      this.drawPage(front, x0, false);
-      var g = c.createLinearGradient(fold - Math.min(80, (fold - x0) * 0.6), 0, fold, 0);
-      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.22)');
-      c.fillStyle = g; c.fillRect(Math.max(x0, fold - 80), 0, Math.min(80, fold - x0), h);
-      c.restore();
-    }
-    var roll = Math.min(w * p, w);
-    if (roll <= 1) return;
-    var backImg = (back !== null && back !== undefined) ? this.imgs[back] : null;
-    var n = STRIPS, i, s0, s1, dx0, dx1, dw, destX, bulge, shade;
+  Turn.prototype.img = function (i) {
+    if (i === null || i === undefined || i < 0 || i >= this.imgs.length) return null;
+    var im = this.imgs[i];
+    return (im && im.complete && im.naturalWidth) ? im : null;
+  };
+
+
+  Turn.prototype.drawPage = function (i, x) {
+    var c = this.ctx, im = this.img(i);
+    if (!im) { c.fillStyle = '#F7F3E8'; c.fillRect(x, 0, this.pw, this.ph); return; }
+    c.drawImage(im, x, 0, this.pw, this.ph);
+  };
+
+  /* a page clipped to [a,b], drawn upright, with a roll bulge toward the fold */
+  Turn.prototype.drawRolled = function (i, x0, a, b, fold, p) {
+    var c = this.ctx, h = this.ph, im = this.img(i);
+    if (b - a < 1) return;
     c.save();
-    c.beginPath(); c.rect(Math.max(x0, fold - roll), 0, roll, h); c.clip();
-    for (i = 0; i < n; i++) {
-      s0 = i / n; s1 = (i + 1) / n;
-      dx0 = roll * s0; dx1 = roll * s1; dw = dx1 - dx0;
-      if (dw < 0.5) continue;
-      destX = fold - dx1;
-      /* the sheet bulges as it rolls, most at the fold, flattening to the outer edge */
-      bulge = Math.sin(Math.PI * clamp(s0 * 1.15, 0, 1)) * 9 * (0.4 + 0.6 * p);
-      c.save();
-      c.beginPath(); c.rect(destX, 0, dw, h); c.clip();
-      if (backImg && backImg.complete && backImg.naturalWidth) {
-        c.translate(destX + dw, 0); c.scale(-1, 1);
-        c.drawImage(backImg, w - dx1, 0, dw, h, 0, -bulge, dw, h + bulge * 2);
-      } else {
-        c.fillStyle = '#fff'; c.fillRect(destX, 0, dw, h);
+    c.beginPath(); c.rect(a, 0, b - a, h); c.clip();
+    if (!im) { c.fillStyle = '#F7F3E8'; c.fillRect(a, 0, b - a, h); }
+    else {
+      var n = STRIPS, span = b - a;
+      for (var k = 0; k < n; k++) {
+        var d0 = a + span * k / n, d1 = a + span * (k + 1) / n, dw = d1 - d0;
+        if (dw < 0.5) continue;
+        var dist = Math.abs(d0 + dw / 2 - fold) / Math.max(1, span);
+        var bulge = Math.sin(Math.PI * clamp(1 - dist, 0, 1)) * 8 * (0.4 + 0.6 * p);
+        c.drawImage(im, (d0 - x0) / this.pw * im.naturalWidth, 0, dw / this.pw * im.naturalWidth, im.naturalHeight,
+          d0, -bulge, dw, h + bulge * 2);
       }
-      c.restore();
-      shade = 0.04 + 0.20 * Math.sin(Math.PI * clamp(s0, 0, 1)) * (0.5 + 0.5 * p);
-      c.fillStyle = 'rgba(22,30,24,' + shade.toFixed(3) + ')';
-      c.fillRect(destX, 0, dw, h);
     }
-    /* light along the roll, then the shadow the fold casts */
-    var gl = c.createLinearGradient(Math.max(x0, fold - roll), 0, fold, 0);
-    gl.addColorStop(0, 'rgba(255,255,255,0)');
-    gl.addColorStop(0.72, 'rgba(255,255,255,' + (0.10 * p).toFixed(2) + ')');
-    gl.addColorStop(1, 'rgba(255,255,255,' + (0.22 * p).toFixed(2) + ')');
-    c.fillStyle = gl; c.fillRect(Math.max(x0, fold - roll), 0, roll, h);
-    var gd = c.createLinearGradient(fold - Math.min(18, roll), 0, fold, 0);
-    gd.addColorStop(0, 'rgba(0,0,0,0)'); gd.addColorStop(1, 'rgba(0,0,0,0.30)');
-    c.fillStyle = gd; c.fillRect(fold - Math.min(18, roll), 0, Math.min(18, roll), h);
     c.restore();
   };
 
-  Turn.prototype.drawSpread = function (pair, mirror) {
-    this.drawPage(pair[0], 0, mirror);
-    this.drawPage(pair[1], this.pw, mirror);
+  Turn.prototype.shade = function (a, b, from, to, alpha) {
+    var c = this.ctx;
+    if (b - a < 1) return;
+    var g = c.createLinearGradient(from, 0, to, 0);
+    g.addColorStop(0, 'rgba(0,0,0,' + alpha + ')');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g;
+    c.fillRect(a, 0, b - a, this.ph);
   };
 
-  /* the whole open spread lifts and turns as one sheet */
-  Turn.prototype.drawSheetSpread = function (front, back, p) {
-    var c = this.ctx, W = this.W, H = this.ph;
-    var fold = W * (1 - p);
-    if (fold >= W - 0.5) return;
-    this.drawSpread(back, false);
-    if (fold > 1) {
-      c.save(); c.beginPath(); c.rect(fold, 0, W - fold, H); c.clip();
-      this.drawSpread(front, false);
-      var g = c.createLinearGradient(fold, 0, Math.min(W, fold + 90), 0);
-      g.addColorStop(0, 'rgba(0,0,0,0.30)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-      c.fillStyle = g; c.fillRect(fold, 0, Math.min(90, W - fold), H);
+  /* ---------- single page turn ---------- */
+  Turn.prototype.turnSingle = function (front, back, p) {
+    var W = this.pw, c = this.ctx;
+    var fx = W * (1 - p);
+    if (fx > 0.5) {
+      c.save(); c.beginPath(); c.rect(0, 0, fx, this.ph); c.clip();
+      this.drawPage(front, 0);
       c.restore();
+      this.shade(Math.max(0, fx - 70), fx, fx - 70, fx, 0.24 * p);
     }
-    var span = W * p;
-    if (span > 1) {
-      c.save(); c.beginPath(); c.rect(0, 0, fold, H); c.clip();
-      c.translate(fold, 0); c.scale(-1, 1);
-      this.drawSpread(back, false);
+    if (fx < W - 0.5) {
+      this.drawRolled(back, 0, fx, W, fx, p);
+      this.shade(fx, Math.min(W, fx + 16), fx + 16, fx, 0.28);
+      var g = c.createLinearGradient(fx, 0, Math.min(W, fx + 60), 0);
+      g.addColorStop(0, 'rgba(255,255,255,' + (0.18 * p).toFixed(2) + ')');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = g; c.fillRect(fx, 0, Math.min(60, W - fx), this.ph);
+    }
+  };
+
+  /* ---------- spread turn: only the right page moves ---------- */
+  Turn.prototype.turnSpread = function (cur, nxt, p) {
+    var pw = this.pw, W = this.W, c = this.ctx;
+    var fx = 2 * pw - pw * p;          /* fold travels from the right edge to the spine */
+    /* left half: still the current left page until the sheet's back covers it */
+    this.drawPage(cur[0], 0);
+    /* right half: the page revealed underneath */
+    c.save(); c.beginPath(); c.rect(pw, 0, Math.max(0, fx - pw), this.ph); c.clip();
+    this.drawPage(nxt[1], pw);
+    c.restore();
+    /* the sheet still lying flat on the right */
+    if (fx < W - 0.5) {
+      c.save(); c.beginPath(); c.rect(fx, 0, W - fx, this.ph); c.clip();
+      this.drawPage(cur[1], pw);
       c.restore();
-      var g2 = c.createLinearGradient(0, 0, Math.max(1, fold), 0);
-      g2.addColorStop(0, 'rgba(0,0,0,0.05)'); g2.addColorStop(1, 'rgba(0,0,0,0.30)');
-      c.fillStyle = g2; c.fillRect(0, 0, fold, H);
+      this.shade(Math.max(pw, fx - 70), fx, fx - 70, fx, 0.22 * p);
+    }
+    /* the back of the sheet landing on the left half */
+    var cover = 2 * pw - fx;           /* how much of the left half is covered */
+    if (cover > 0.5) {
+      this.drawRolled(nxt[0], 0, pw - cover, pw, pw - cover, p);
+      this.shade(Math.max(0, pw - cover), Math.min(pw, pw - cover + 18), pw - cover + 18, pw - cover, 0.28);
     }
   };
 
   Turn.prototype.render = function () {
     var c = this.ctx, W = this.W, H = this.ph;
     c.clearRect(0, 0, W, H);
-    c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#F7F3E8'; c.fillRect(0, 0, W, H);
     var a = this.anim;
     if (!a) {
       var v = this.visible(this.page);
-      this.drawPage(v[0], 0, false);
-      if (this.spread) this.drawPage(v[1], this.pw, false);
+      this.drawPage(v[0], 0);
+      if (this.spread) this.drawPage(v[1], this.pw);
       return;
     }
     var p = a.p;
-    if (a.dir > 0) {
-      var cur = this.visible(this.page);
-      var nxt = this.visible(Math.min(this.page + (this.spread ? 2 : 1), this.items.length - 1));
-      if (this.spread) {
-        this.drawSpread(nxt, false);
-        this.drawSheetSpread(cur, nxt, p);
-      } else {
-        this.drawSheet(this.page, this.page + 1, this.page + 1, 0, p);
-      }
+    if (!this.spread) {
+      if (a.dir > 0) this.turnSingle(this.page, this.page + 1, p);
+      else this.turnSingle(this.page - 1, this.page, 1 - p);
     } else {
-      var cur2 = this.visible(this.page);
-      var prv = this.visible(Math.max(this.page - (this.spread ? 2 : 1), 0));
-      if (this.spread) {
-        this.drawSpread(prv, false);
-        this.drawSheetSpread(prv, cur2, 1 - p);
-      } else {
-        /* mirror of the forward turn: the previous page falls back into place */
-        var c2 = this.ctx;
-        this.drawPage(this.page, 0, false);
-        var fold = this.pw * p;
-        c2.save(); c2.beginPath(); c2.rect(0, 0, fold, H); c2.clip();
-        c2.translate(fold, 0); c2.scale(-1, 1);
-        this.drawPage(this.page - 1, 0, false);
-        c2.restore();
-        var g3 = c2.createLinearGradient(0, 0, fold, 0);
-        g3.addColorStop(0, 'rgba(0,0,0,0.30)'); g3.addColorStop(1, 'rgba(0,0,0,0)');
-        c2.fillStyle = g3; c2.fillRect(0, 0, fold, H);
-      }
+      var cur = this.visible(this.page);
+      if (a.dir > 0) this.turnSpread(cur, this.visible(this.step(1)), p);
+      else this.turnSpread(this.visible(this.step(-1)), cur, 1 - p);
     }
   };
 
@@ -229,13 +210,6 @@
     requestAnimationFrame(step);
   };
 
-  Turn.prototype.step = function (dir) {
-    var last = this.items.length - 1;
-    if (!this.spread) return dir > 0 ? Math.min(this.page + 1, last) : Math.max(this.page - 1, 0);
-    if (dir > 0) return this.page === 0 ? Math.min(1, last) : Math.min(this.page + 2, last);
-    return this.page <= 1 ? 0 : this.page - 2;
-  };
-
   Turn.prototype.flipNext = function () {
     if (this.anim || this.page >= this.items.length - 1) return;
     this.animate(1);
@@ -251,12 +225,12 @@
     this.emit('flip', this.page);
   };
 
-  /* finger follows the page */
+  /* the page follows the finger */
   Turn.prototype.bindPointer = function () {
     var self = this, cv = this.canvas, start = null;
     cv.addEventListener('pointerdown', function (e) {
       if (self.anim) { self.anim.cancelled = true; self.anim = null; }
-      start = { x: e.clientX, y: e.clientY, t: Date.now(), p: 0, dir: 0, moved: false };
+      start = { x: e.clientX, y: e.clientY, t: Date.now(), dir: 0, moved: false };
       try { cv.setPointerCapture(e.pointerId); } catch (err) {}
     });
     cv.addEventListener('pointermove', function (e) {
@@ -266,8 +240,7 @@
       if (Math.abs(dx) < 3) return;
       start.moved = true;
       var dir = dx < 0 ? 1 : -1;
-      if (dir > 0 && self.step(1) === self.page) { start.dir = 0; return; }
-      if (dir < 0 && self.step(-1) === self.page) { start.dir = 0; return; }
+      if (self.step(dir) === self.page) { start.dir = 0; return; }
       start.dir = dir;
       var frac = clamp(Math.abs(dx) / self.pw, 0, 1);
       self.anim = { dir: dir, p: dir > 0 ? frac : 1 - frac, drag: true };
@@ -277,23 +250,23 @@
       if (!start) return;
       var s = start; start = null;
       var dx = (e.clientX || 0) - s.x, dt = Date.now() - s.t;
-      var a = self.anim;
-      if (!s.moved || !s.dir) { if (a && a.drag) { self.anim = null; self.render(); } return; }
+      if (!s.moved || !s.dir) { if (self.anim && self.anim.drag) { self.anim = null; self.render(); } return; }
       var frac = clamp(Math.abs(dx) / self.pw, 0, 1);
       var fast = dt < 260 && frac > 0.08;
-      var go = frac > 0.35 || fast;
+      var go = frac > 0.32 || fast;
       self.anim = null;
-      if (go) { var a2 = { dir: s.dir, p: s.dir > 0 ? frac : 1 - frac, cancelled: false }; self.anim = a2;
+      if (go) {
         self.flippingTime = 650 * (1 - frac * 0.55);
-        self.animate(s.dir); self.flippingTime = 650;
+        self.anim = { dir: s.dir, p: s.dir > 0 ? frac : 1 - frac, cancelled: false };
+        self.animate(s.dir);
+        self.flippingTime = 650;
       } else {
-        var back = { dir: -s.dir, p: s.dir > 0 ? frac : 1 - frac, cancelled: false };
-        self.anim = back; self.animate(-s.dir);
+        self.anim = { dir: -s.dir, p: s.dir > 0 ? frac : 1 - frac, cancelled: false };
+        self.animate(-s.dir);
       }
     }
     cv.addEventListener('pointerup', up);
     cv.addEventListener('pointercancel', up);
-    /* touch fallback: some browsers hand us touch events without pointer events */
     cv.addEventListener('touchstart', function (e) {
       var t = e.touches[0]; if (!t) return;
       cv.dispatchEvent(new PointerEvent('pointerdown', { clientX: t.clientX, clientY: t.clientY, bubbles: true, pointerId: 1, isPrimary: true, pointerType: 'touch' }));
