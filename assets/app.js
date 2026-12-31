@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var COUNT = 9;
+  var COUNT = 15;
   var RATIO = 1684 / 1190;
   var STORE = 'pz_menu_v1';
 

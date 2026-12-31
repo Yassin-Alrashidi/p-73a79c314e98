@@ -40,7 +40,7 @@ def section(ar, en, items, extra="", grow=True):
     return (f'<section class="{cls}"><div class="pill"><span class="ar">{esc(ar)}</span>'
             f'<span class="en">{esc(en)}</span></div><div class="rows">{rows(items)}</div>{extra}</section>')
 
-def page(title, body, cls="", footer=True):
+def page(title, body, cls="", footer=True, extra_css=""):
     foot = ('<div class="foot"><span>POTELA ZONE</span><span class="pn"></span></div>') if footer else ''
     return f'''<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8">
 <style>
@@ -100,7 +100,7 @@ body{{background:{CREAM};font-family:Baloo,sans-serif;-webkit-font-smoothing:ant
 
 .foot{{position:absolute;bottom:56px;left:0;right:0;display:flex;justify-content:center;gap:14px;
   font-family:ArchivoBlack;font-size:15px;letter-spacing:2px;color:rgba(47,107,79,.55)}}
-</style></head><body><div class="sheet {cls}">
+{extra_css}</style></head><body><div class="sheet {cls}">
 <div class="frame"></div>
 {body}
 </div></body></html>'''
@@ -194,6 +194,48 @@ back = page("back", '''
   <div class="t">POTELA ZONE</div>
 </div>''', cls="back-page", footer=False)
 pages["09_back"] = back
+
+
+# ---------------- photo pages ----------------
+PHOTO_CSS = """
+.ph{display:flex;flex-direction:column;height:100%}
+.ph .lbl{font-family:ArchivoBlack;font-size:20px;letter-spacing:2.5px;color:#E08A2E;text-transform:uppercase;direction:ltr;text-align:left;margin-bottom:16px}
+.ph .shot{width:100%;height:1224px;border-radius:10px;overflow:hidden;border:1px solid rgba(47,107,79,.30);background:#EDE6D6}
+.ph .shot img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 45%}
+.ph .cap{margin-top:auto;padding-top:34px;border-top:1px solid rgba(47,107,79,.20);display:flex;flex-direction:column;gap:16px}
+.ph .row1{display:flex;direction:ltr;align-items:baseline;justify-content:space-between}
+.ph .nm{font-family:Baloo;font-weight:800;font-size:64px;color:#20342A;line-height:1.2;text-align:right}
+.ph .price{font-family:Inter;font-weight:700;font-size:52px;color:#2F6B4F;font-variant-numeric:tabular-nums;white-space:nowrap;direction:ltr}
+.ph .price i{font-style:normal;font-size:26px;margin-right:4px;letter-spacing:.5px}
+.ph .ing{font-family:Baloo;font-weight:500;font-size:31px;color:#6C8474;line-height:1.55;text-align:right}
+.ph .new{font-family:Inter;font-weight:700;font-size:19px;letter-spacing:.5px;color:#fff;background:#D8324A;border-radius:14px 14px 14px 4px;padding:5px 11px 4px;line-height:1;margin-right:14px;vertical-align:6px}
+"""
+
+def photo_page(img, name, ing, price, section_ar, section_en, new=False):
+    tag = '<span class="new">NEW</span>' if new else ''
+    body = f'''<div class="ph">
+  <div class="lbl">{section_en} &middot; {section_ar}</div>
+  <div class="shot"><img src="{img}" alt=""></div>
+  <div class="cap">
+    <div class="row1">
+      <div class="price"><i>LE.</i>{price}</div>
+      <div class="nm">{tag}{name}</div>
+    </div>
+    <div class="ing">{ing}</div>
+  </div>
+</div>'''
+    return page("photo", body, cls="photo-page", footer=False, extra_css=PHOTO_CSS)
+
+B = "file:///workspace/potela-flip/src/build/"
+photo_pages = {
+ "03_ph_strips": photo_page(B+"ph1.jpg", "وجبات استربس", "ري بلمنت + لومه + فرايز", "150 / 250 / 330", "وجبات", "Meals"),
+ "04_ph_tasa":   photo_page(B+"ph2.jpg", "طاسة ناشفيل تشيكن", "قطع استربس ناشفيل وميكس جبن + 2 عيش بلدي", "80 / 160", "وجبات", "Meals", new=True),
+ "06_ph_fire":   photo_page(B+"ph3.jpg", "فاير زون", "فرايز ناشفيل + كول سلو + خس + فلفل هالبينو / صوص فاير + شيدر + بطاطس", "160", "ساندوتش", "Sandwich", new=True),
+ "07_ph_chitos": photo_page(B+"ph4.jpg", "شيتوس تشيكن", "فرايز كريسبي + خس + شيدر + سموث شيز / خيار مخلل + صوص ناوزالد ابلند + بطاطس", "150", "ساندوتش", "Sandwich"),
+ "10_ph_wrap":   photo_page(B+"ph5.jpg", "ناشفيل راب", "ناشفيل + خس + شيدر / هالبينو + عيش سوري", "100", "راب", "Wraps", new=True),
+ "12_ph_kumpir": photo_page(B+"ph6.jpg", "كومبير كرسبي", "بطاطس مشوي + زبدة / ميكس ليزر + فرايز كرسبي", "100", "كومبير", "Kumpir"),
+}
+pages.update(photo_pages)
 
 for name, doc in pages.items():
     with open(os.path.join(OUT, name + ".html"), "w") as f:
