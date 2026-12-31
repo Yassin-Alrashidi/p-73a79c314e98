@@ -84,17 +84,19 @@
       size: 'fixed',
       autoSize: true,
       showCover: true,
-      usePortrait: true,
+      usePortrait: window.innerWidth / window.innerHeight <= 1.05,
       drawShadow: true,
       maxShadowOpacity: 0.45,
       flippingTime: 650,
       swipeDistance: 20,
       mobileScrollSupport: true,
       showPageCorners: false,
+      useMouseEvents: window.innerWidth / window.innerHeight <= 1.05,
       disableFlipByClick: true,
       startPage: page
     });
     flip.on('flip', function (e) {
+      flipSeq++;
       var prevPage = page;
       page = e.data;
       updateChrome();
@@ -489,10 +491,10 @@
   });
 
   /* swipe fallback: guarantee a turn on phones even if the engine's own drag misses */
-  var swX = null, swY = null, swT = 0, swPage = 0, lastDx = 0, lastDxT = 0;
+  var swX = null, swY = null, swT = 0, swPage = 0, lastDx = 0, lastDxT = 0, flipSeq = 0, swFlip = 0;
   stage.addEventListener('pointerdown', function (e) {
     if (e.target.closest && e.target.closest('#bar,#sheet,#zoom,.nav')) { swX = null; return; }
-    swX = e.clientX; swY = e.clientY; swT = Date.now(); swPage = page;
+    swX = e.clientX; swY = e.clientY; swT = Date.now(); swPage = page; swFlip = flipSeq;
   }, true);
   stage.addEventListener('pointerup', function (e) {
     if (swX === null) return;
@@ -504,9 +506,9 @@
     if (!clear) return;
     /* wait for the engine's own release handling, then turn only if it did nothing */
     setTimeout(function () {
-      if (page !== swPage) return;
+      if (flipSeq !== swFlip || page !== swPage) return;
       go(dx < 0 ? page + 1 : page - 1);
-    }, 90);
+    }, 200);
   }, true);
 
 })();
