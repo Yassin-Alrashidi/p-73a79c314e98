@@ -245,13 +245,13 @@
 
   Turn.prototype.bindPointer = function () {
     var self = this, host = this.host, start = null;
-    host.addEventListener('pointerdown', function (e) {
+    document.addEventListener('pointerdown', function (e) {
       if (e.target.closest && e.target.closest('#bar,#sheet,#zoom')) return;
       if (self.anim) { self.anim.cancelled = true; self.anim = null; }
       start = { x: e.clientX, y: e.clientY, t: Date.now(), dir: 0, moved: false };
-      try { host.setPointerCapture(e.pointerId); } catch (err) {}
+
     });
-    host.addEventListener('pointermove', function (e) {
+    document.addEventListener('pointermove', function (e) {
       if (!start) return;
       var dx = e.clientX - start.x, dy = e.clientY - start.y;
       if (!start.moved && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 12) { start = null; return; }
@@ -278,17 +278,17 @@
       else self.animate(-s.dir, s.dir > 0 ? t : 1 - t);
       setTimeout(function () { self.flippingTime = 650; }, 900);
     }
-    host.addEventListener('pointerup', up);
-    host.addEventListener('pointercancel', up);
-    host.addEventListener('touchstart', function (e) {
+    document.addEventListener('pointerup', up);
+    document.addEventListener('pointercancel', up);
+    document.addEventListener('touchstart', function (e) {
       var t = e.touches[0]; if (!t) return;
       host.dispatchEvent(new PointerEvent('pointerdown', { clientX: t.clientX, clientY: t.clientY, bubbles: true, pointerId: 1, isPrimary: true, pointerType: 'touch' }));
     }, { passive: true });
-    host.addEventListener('touchmove', function (e) {
+    document.addEventListener('touchmove', function (e) {
       var t = e.touches[0]; if (!t) return;
       host.dispatchEvent(new PointerEvent('pointermove', { clientX: t.clientX, clientY: t.clientY, bubbles: true, pointerId: 1, isPrimary: true, pointerType: 'touch' }));
     }, { passive: true });
-    host.addEventListener('touchend', function (e) {
+    document.addEventListener('touchend', function (e) {
       var t = e.changedTouches[0]; if (!t) return;
       host.dispatchEvent(new PointerEvent('pointerup', { clientX: t.clientX, clientY: t.clientY, bubbles: true, pointerId: 1, isPrimary: true, pointerType: 'touch' }));
     }, { passive: true });
