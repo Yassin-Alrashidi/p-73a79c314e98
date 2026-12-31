@@ -175,13 +175,14 @@
         b.addEventListener('touchstart', function (e) { e.stopPropagation(); }, true);
         b.addEventListener('click', function (e) {
           e.stopPropagation(); e.preventDefault();
-          if (d.prices.length === 1) { orderGo(waUrl(orderMsg(d.name, d.prices[0]))); return; }
+          var picks = d.choices ? d.choices.map(function (c) { return { head: c, value: d.prices[0].value }; }) : d.prices;
+          if (picks.length === 1) { orderGo(waUrl(orderMsg(d.name, picks[0]))); return; }
           var h2 = '<div class="sizes">';
-          d.prices.forEach(function (pr) {
+          picks.forEach(function (pr) {
             h2 += '<a class="size" href="' + waUrl(orderMsg(d.name, pr)) + '" target="_blank" rel="noopener">'
                 + '<b>' + (pr.head || '') + '</b><span>' + pr.value.replace(/^LE\.?\s*/, '') + ' ج</span></a>';
           });
-          h2 += '</div><p class="size-note">اختار الحجم</p>';
+          h2 += '</div><p class="size-note">' + (d.choices ? 'اختار الصوص' : 'اختار الحجم') + '</p>';
           openSheet(d.name, h2);
         });
         L.appendChild(b);

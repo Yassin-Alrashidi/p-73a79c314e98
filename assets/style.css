@@ -297,7 +297,7 @@ body{
   -webkit-tap-highlight-color:transparent;
 }
 .hotb-tag{
-  font-family:inherit; font-size:9.5px; margin-bottom:1px; font-weight:700; color:#0a5c2c;
+  font-family:inherit; font-size:9.5px; margin-bottom:3px; font-weight:700; color:#0a5c2c;
   background:rgba(247,244,238,.92); border:1px solid rgba(1,68,35,.28);
   border-radius:9px; padding:2px 6px; opacity:0; transition:opacity .15s ease;
   white-space:nowrap; pointer-events:none;
