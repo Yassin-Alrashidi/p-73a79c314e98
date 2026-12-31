@@ -78,7 +78,7 @@
       return;
     }
     if (flip) { try { flip.destroy(); } catch (e) {} flip = null; host.innerHTML = ''; }
-    var Ctor = (St.PageFlipGL && St.PageFlipGL.supported() && !/nogl/.test(location.search)) ? St.PageFlipGL : St.PageFlip;
+    var Ctor = (St.PageFlipGL && St.PageFlipGL.supported() && /[?&]gl=1/.test(location.search)) ? St.PageFlipGL : St.PageFlip;
     try { flip = new Ctor(host, {
       width: sizes.pw,
       height: sizes.ph,
