@@ -67,7 +67,7 @@
        and only the faintest ghost of the print on the other side */
     '  vec3 col = u_paperA;',
     '  if (u_hasTex > 0.5) {',
-    '    col = mix(col, texture2D(u_tex, v_uv).rgb, 0.015);',
+    '    col = mix(col, texture2D(u_tex, v_uv).rgb, 0.0);',
     '  }',
     /* the crease is tight: the paper turns a quarter turn over ~45 px and
        the last few px are the edge of the sheet itself, brighter than the
@@ -182,8 +182,8 @@
     this.texList = [];
     this.buf = this.gl.createBuffer();
     this.sbuf = this.gl.createBuffer();
-    this.M = 72;
-    this.K = 72;
+    this.M = 112;
+    this.K = 148;
     this.mesh = new Float32Array((this.M + 1) * (this.K + 1) * 6 * 7);
     this.sverts = new Float32Array(18);
     this.gl.disable(this.gl.DEPTH_TEST);
@@ -379,7 +379,7 @@
     var cx = fcx, cy = fcy;                   /* a point the fold passes through */
     var nX = fNX, nY = fNY;                   /* unit normal, toward the flat side */
     var R = pw * 0.050;                       /* radius of the roll at the fold */
-    var wrap = Math.PI * R / 2;               /* a quarter turn on the crease */
+    var wrap = Math.PI * R;                   /* a half turn: the sheet folds over the crease */
     var M = this.M, K = this.K, i, j, k;
     var arr = this.mesh, n = 0;
     var gx = [], gy = [], gz = [], gp = [];
@@ -393,7 +393,7 @@
     }
     /* the fold line bows a few px toward the page, so the edge reads as a
        tube of paper and not as a ruled line */
-    var BOW = 4.5 * Math.sin(Math.PI * Math.min(1, Math.max(0, t)));
+    var BOW = 2.0 * Math.sin(Math.PI * Math.min(1, Math.max(0, t)));
     var EDGE_OVER = 3;                        /* px the sheet lies over the page */
     var span = Math.max(1, s1 - s0);
     for (j = 0; j <= K; j++) {
@@ -417,12 +417,12 @@
              is the flat back lying on the page. the shading follows that
              turn, so the edge is a rounded tube of paper and not a band of
              paint. */
-          phi = Math.min(dd / R, Math.PI / 2);
-          var off = dd < wrap ? R * Math.sin(phi) : R + (dd - wrap);
+          phi = Math.min(dd / R, Math.PI);
+          var off = dd < wrap ? R * Math.sin(phi) : (dd - wrap);
           var bw = Math.min(1, Math.max(0, 1 - dd / (2.2 * R)));
           off -= bowv * bw;
           X = xx + off * nX; Y = yy + off * nY;
-          Z = R * (1 - Math.cos(phi));
+          Z = dd < wrap ? R * (1 - Math.cos(phi)) : 2 * R;
         }
         gx[j].push(X); gy[j].push(Y); gz[j].push(Z); gp[j].push(dd);
       }
