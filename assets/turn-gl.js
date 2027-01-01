@@ -312,8 +312,8 @@
       if (cvv > vMx) vMx = cvv;
       if (cvv < vMn) vMn = cvv;
     }
-    var c0 = vMx;
-    cs = c0 + (vMn - c0) * t;
+    var c0 = vMn;
+    cs = c0 + (vMx - c0) * t;
     var fcx = fNX * cs, fcy = fNY * cs;
     if (dir > 0) {
       var cur = this.visible(this.page), nxt = this.visible(this.step(1));
@@ -336,8 +336,8 @@
           var p4 = (ax + sgn * fNX * big).toFixed(1) + 'px ' + (ay + sgn * fNY * big).toFixed(1) + 'px';
           return 'polygon(' + p1 + ', ' + p2 + ', ' + p3 + ', ' + p4 + ')';
         };
-        this.underImgs[0].style.clipPath = poly(-1);   /* this side: covered by the sheet */
-        this.underImgs[1].style.clipPath = poly(1);    /* far side: the page underneath */
+        this.underImgs[0].style.clipPath = poly(1);    /* this side: the page as it is */
+        this.underImgs[1].style.clipPath = poly(-1);   /* far side: under the sheet */
         sheetSrc = this.srcOf(cur[0]); sheetLeft = 0;
         /* the sheet's back is blank paper, as in the reference */
         this._backTex = null;
@@ -407,15 +407,16 @@
     var gx = [], gy = [], gz = [], gp = [];
     for (i = 0; i <= M; i++) {
       var uuu = uMin + usp * (i / M);
-      var v0 = Math.max(cs, lo[i]), v1 = Math.min(hi[i], vMx + ov);
+      var v0 = Math.max(vMn - ov, lo[i]), v1 = Math.min(cs, hi[i]);
       if (v1 < v0) v1 = v0;
       gx.push([]); gy.push([]); gz.push([]); gp.push([]);
       for (j = 0; j <= K; j++) {
         var vv = v0 + (v1 - v0) * (j / K);
-        var dd = vv - cs;                        /* paper distance from the crease */
-        var Xp = uuu * tX + vv * nX, Yp = uuu * tY + vv * nY;   /* where it lies on the page */
-        /* folded flat over the crease: the same paper, mirrored across it */
-        gx[i].push(Xp - 2 * dd * nX); gy[i].push(Yp - 2 * dd * nY);
+        var dd = cs - vv;                        /* paper distance from the crease */
+        var Xp = uuu * tX + vv * nX, Yp = uuu * tY + vv * nY;
+        /* the sheet fills its whole side of the crease, out to and past the
+           page's own edge: no free edge anywhere inside the page */
+        gx[i].push(Xp); gy[i].push(Yp);
         gz[i].push(0); gp[i].push(dd);
       }
     }
