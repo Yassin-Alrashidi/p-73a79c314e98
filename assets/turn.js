@@ -374,7 +374,7 @@
       var cs0 = s.gx * nx + s.gy * ny;
       var w = this.pw, h = this.ph;
       var csEnd = Math.max(0, w * nx, h * ny, w * nx + h * ny) + 4;
-      var csF = ((s.gx + fx) * 0.5) * nx + ((s.gy + fy) * 0.5) * ny;
+      var csF = fx * nx + fy * ny;   /* the crease rides under the finger */
       var span = csEnd - cs0;
       t = span > 1 ? clamp((csF - cs0) / span, 0, 1) : 0;
       if (this.setFold) this.setFold(nx, ny, cs0, csEnd);

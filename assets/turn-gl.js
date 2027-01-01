@@ -81,8 +81,8 @@
     '  vec3 nrm = vec3(cos(phi) * u_rn.x, cos(phi) * u_rn.y, sin(phi));',
     '  vec3 L = normalize(vec3(-0.28, -0.40, 0.87));',
     '  float lit = max(dot(nrm, L), 0.0);',
-    '  float shade = 0.965 + 0.035 * lit;',
-    '  shade -= 0.090 * (1.0 - smoothstep(0.0, 3.5, v_dd));',
+    '  float shade = 0.985 + 0.015 * lit;',
+    '  shade -= 0.055 * (1.0 - smoothstep(0.0, 2.5, v_dd));',
     '  col *= shade;',
     '  gl_FragColor = vec4(col, 1.0);',   /* opaque stock, never see-through */
     '}'
@@ -378,7 +378,7 @@
        showing its back, and the roll at the fold rounds the crease */
     var cx = fcx, cy = fcy;                   /* a point the fold passes through */
     var nX = fNX, nY = fNY;                   /* unit normal, toward the flat side */
-    var R = pw * 0.050;                       /* radius of the roll at the fold */
+    var R = pw * 0.022;                       /* radius of the roll at the fold */
     var wrap = Math.PI * R;                   /* a half turn: the sheet folds over the crease */
     var M = this.M, K = this.K, i, j, k;
     var arr = this.mesh, n = 0;
@@ -393,7 +393,7 @@
     }
     /* the fold line bows a few px toward the page, so the edge reads as a
        tube of paper and not as a ruled line */
-    var BOW = 2.0 * Math.sin(Math.PI * Math.min(1, Math.max(0, t)));
+    var BOW = 9.0 * Math.sin(Math.PI * Math.min(1, Math.max(0, t)));
     var EDGE_OVER = 3;                        /* px the sheet lies over the page */
     var span = Math.max(1, s1 - s0);
     for (j = 0; j <= K; j++) {
@@ -418,7 +418,7 @@
              turn, so the edge is a rounded tube of paper and not a band of
              paint. */
           phi = Math.min(dd / R, Math.PI);
-          var off = dd < wrap ? R * Math.sin(phi) : (dd - wrap);
+          var off = dd < wrap ? dd + R * Math.sin(phi) : 2 * dd - wrap;
           var bw = Math.min(1, Math.max(0, 1 - dd / (2.2 * R)));
           off -= bowv * bw;
           X = xx + off * nX; Y = yy + off * nY;
@@ -546,7 +546,7 @@
     var mid = Math.sin(Math.PI * Math.min(1, Math.max(0, t)));
     if (mid < 0.02) return;
     var e = this._fold ? this._fold.edge : 0;
-    this.strip(left, e - 22, e - 1, [0.10, 0.11, 0.10], 0.20 * mid, [0.0, 0.12, 0.45, 1.0]);
+    this.strip(left, e - 30, e - 2, [0.10, 0.11, 0.10], 0.22 * mid, [0.0, 0.12, 0.45, 1.0]);
   };
 
   function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
