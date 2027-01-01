@@ -62,11 +62,19 @@
     'varying float v_face;',
     'varying vec2 v_sxy;',
     'uniform vec2 u_size;',
+    'uniform vec2 u_corner;',
+    'uniform float u_rc;',
     'const vec3 LIGHT = vec3(-0.6139, -0.7894, 0.0000);',  /* low light, from the top left */
     'void main(){',
     /* only the part of the sheet that has turned is drawn: the part still
        lying flat is the page itself, already on the book underneath */
     '  if (v_dd <= 0.001) discard;',
+    /* the sheet's own corner is rounded, the way paper is */
+    '  float qx = abs(v_sxy.x - u_corner.x), qy = abs(v_sxy.y - u_corner.y);',
+    '  if (qx < u_rc && qy < u_rc) {',
+    '    float ex = u_rc - qx, ey = u_rc - qy;',
+    '    if (ex * ex + ey * ey > u_rc * u_rc) discard;',
+    '  }',
     /* the flap never reaches past the page: its free edge is the page edge */
     /* the back of the sheet is the blank side of the stock: white, opaque,
        and only the faintest ghost of the print on the other side */
@@ -158,7 +166,7 @@
     this.stage = el('tf-stage', 'position:absolute;left:0;top:0;');
     this.under = el('tf-under', 'position:absolute;left:0;top:0;');
     this.underImgs = [document.createElement('img'), document.createElement('img')];
-    this.underImgs.forEach(function (im) { im.style.cssText = 'position:absolute;top:0;display:block;object-fit:fill;'; });
+    this.underImgs.forEach(function (im) { im.style.cssText = 'position:absolute;top:0;display:block;object-fit:fill;border-radius:13px;'; });
     this.under.appendChild(this.underImgs[0]);
     this.under.appendChild(this.underImgs[1]);
     this.stage.appendChild(this.under);
@@ -180,7 +188,7 @@
       face: this.gl.getAttribLocation(this.prog, 'a_face')
     };
     this.u = {};
-    ['u_book', 'u_left', 'u_rot', 'u_D', 'u_size', 'u_pad', 'u_tex', 'u_hasTex', 'u_paperA', 'u_R', 'u_RW', 'u_rn'].forEach(function (n) { this.u[n] = this.gl.getUniformLocation(this.prog, n); }, this);
+    ['u_book', 'u_left', 'u_rot', 'u_D', 'u_size', 'u_pad', 'u_tex', 'u_hasTex', 'u_paperA', 'u_R', 'u_RW', 'u_rn', 'u_corner', 'u_rc'].forEach(function (n) { this.u[n] = this.gl.getUniformLocation(this.prog, n); }, this);
     this.sa = { p: this.gl.getAttribLocation(this.sprog, 'a_p'), g: this.gl.getAttribLocation(this.sprog, 'a_g') };
     this.su = {};
     ['u_book', 'u_rect', 'u_a', 'u_col', 'u_stops'].forEach(function (n) { this.su[n] = this.gl.getUniformLocation(this.sprog, n); }, this);
@@ -396,18 +404,21 @@
     var R = pw * 0.075;
     var M = this.M, K = this.K, i, j, k;
     var nX = fNX, nY = fNY, tX = -fNY, tY = fNX;
-    var cc = [[0, 0], [pw, 0], [pw, h], [0, h]];
-    var cu = [], cv2 = [], uMin = 1e9, uMax = -1e9, vMin = 1e9, vMax = -1e9;
+    /* the sheet that turns lies inside the page's own border, the way the
+       reference's does: its free edge is a little inside the page edge */
+    var ins = Math.round(pw * 0.031);
+    var cc = [[ins, ins], [pw - ins, ins], [pw - ins, h - ins], [ins, h - ins]];
+    var cu = [], cv2 = [], uMin = 1e9, uMax = -1e9, vMin = 1e9, vMax = -1e9, biC = 0;
     for (k = 0; k < 4; k++) {
       var uu0 = cc[k][0] * tX + cc[k][1] * tY, vv0 = cc[k][0] * nX + cc[k][1] * nY;
       cu.push(uu0); cv2.push(vv0);
       if (uu0 < uMin) uMin = uu0;
       if (uu0 > uMax) uMax = uu0;
       if (vv0 < vMin) vMin = vv0;
-      if (vv0 > vMax) vMax = vv0;
+      if (vv0 > vMax) { vMax = vv0; biC = k; }
     }
     var usp = Math.max(1, uMax - uMin);
-    var bow = -0.05 * (vMax - vMin);
+    var bow = -0.09 * (vMax - vMin);
     var lo = [], hi = [];
     for (i = 0; i <= M; i++) {
       var uq = uMin + usp * (i / M), vl = 1e9, vh = -1e9;
@@ -436,7 +447,7 @@
            stays on the page's own boundary instead of bulging past it */
         var Xp = uuu * tX + vv * nX, Yp = uuu * tY + vv * nY;
         var eD = Math.min(Math.min(Xp, pw - Xp), Math.min(Yp, h - Yp));
-        Z *= Math.max(0, Math.min(1, eD / 22));
+        Z *= Math.max(0, Math.min(1, eD / 45));
         gx[i].push(Xp); gy[i].push(Yp);
         gz[i].push(Z); gp[i].push(dd);
       }
@@ -454,6 +465,8 @@
         }
       }
     }
+    gl.uniform2f(this.u.u_corner, cc[biC][0], cc[biC][1]);
+    gl.uniform1f(this.u.u_rc, 13);
     this._peel = { cs: cs, bow: bow, uMin: uMin, usp: usp, lo: lo, hi: hi,
                    tX: tX, tY: tY, nX: nX, nY: nY, R: R, M: M };
     this._edgeX = pw;
