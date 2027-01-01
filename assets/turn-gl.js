@@ -66,6 +66,14 @@
     '  if (u_hasTex > 0.5) {',
     '    col = mix(col, texture2D(u_tex, v_uv).rgb, 0.04);',
     '  }',
+    /* the rolled edge of the sheet: a soft dark line where the paper
+       leaves the page, lifting to the plain paper at the top of the roll */
+    '  if (v_phi > 0.0 && v_phi < 3.14) {',
+    '    float h = 0.5 * (1.0 - cos(v_phi));',
+    '    float k = smoothstep(0.02, 0.22, h) * (1.0 - smoothstep(0.30, 0.85, h));',
+    '    col = mix(col, vec3(0.780, 0.772, 0.758), 0.72 * k);',
+    '    col = mix(col, vec3(0.985, 0.982, 0.975), 0.30 * smoothstep(0.55, 0.95, h) * (1.0 - smoothstep(0.97, 1.0, h)));',
+    '  }',
     '  gl_FragColor = vec4(col, 1.0);',
     '}'
   ].join('\n');
@@ -282,8 +290,8 @@
     var fNX = 0.5, fNY = 0.866;
     /* the fold starts on the top-right corner and sweeps, staying parallel,
        until it has passed the opposite corner: distance swept, not a slide */
-    var fSpan = Math.abs(fNX * (-pw) + fNY * h);
-    var fS = t * fSpan;
+    var D = 0.5 * pw + fNY * h + 2;
+    var fS = -0.5 * pw + D * Math.pow(t, this.easeExp || 1);
     var fcx = pw + fNX * fS, fcy = fNY * fS;
     if (dir > 0) {
       var cur = this.visible(this.page), nxt = this.visible(this.step(1));
@@ -345,7 +353,7 @@
        showing its back, and the roll at the fold rounds the crease */
     var cx = fcx, cy = fcy;                   /* a point the fold passes through */
     var nX = fNX, nY = fNY;                   /* unit normal, toward the flat side */
-    var R = pw * 0.045;                       /* radius of the roll at the fold */
+    var R = pw * 0.035;                       /* radius of the roll at the fold */
     var wrap = Math.PI * R;
     var M = this.M, K = this.K, i, j, k;
     var arr = this.mesh, n = 0;
