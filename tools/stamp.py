@@ -2,7 +2,7 @@
 """Stamp every script, stylesheet and data file the page loads with a content
 hash, so a returning phone can never run a cached copy of an old build.
 Run from the repo root: python3 tools/stamp.py"""
-import hashlib, os, re, sys
+import glob, hashlib, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IDX = os.path.join(ROOT, 'index.html')
@@ -19,8 +19,13 @@ def main():
         p = os.path.join(ROOT, rel)
         if os.path.exists(p):
             assets[rel] = md5(p)
-    # one build id covering the whole set, exposed to app.js for the files it fetches itself
-    build = hashlib.md5(''.join(assets[k] for k in sorted(assets)).encode()).hexdigest()[:10]
+    # one build id covering the whole set, exposed to app.js for the files it fetches itself.
+    # the data files and the page images are fetched by app.js, not linked from index.html,
+    # so fold them in explicitly or a content change would keep the same build stamp.
+    extra = [os.path.join(ROOT, r) for r in ('assets/hotspots.json', 'assets/search.json')]
+    extra += sorted(glob.glob(os.path.join(ROOT, 'pages', '*.webp')))
+    tail = ''.join(md5(f) for f in extra if os.path.exists(f))
+    build = hashlib.md5((''.join(assets[k] for k in sorted(assets)) + tail).encode()).hexdigest()[:10]
     for rel, h in assets.items():
         html = re.sub(r'(?:src|href)="' + re.escape(rel) + r'(?:\?v=[^"]*)?"',
                       ('src="%s?v=%s"' if 'src="' + rel in html else 'href="%s?v=%s"') % (rel, h),
