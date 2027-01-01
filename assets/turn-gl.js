@@ -70,12 +70,14 @@
        so brightness is the normal against that light, not a painted ramp:
        the side of the roll facing the light lifts, the side turning away
        falls, and both tangents come back to plain paper */
-    /* the lip: the last few px of paper lift towards the light as they run
-       into the fold, so the edge itself is the brightest part of the sheet
-       and it falls away fast. a sharp peak is what reads as thickness; a
-       long ramp reads as fog */
-    '  float lip = exp(-v_dd / 4.5);',
-    '  float shade = 1.0 + 0.035 * lip;',
+    /* two things together make the sheet read as paper with a thickness:
+       a wide roll, where the last ~40 px of paper open up from the plain
+       tone to the light as they run into the fold, and a sharp lip, the
+       last 3-5 px, which is the edge of the sheet itself. the roll alone
+       reads as fog; the lip alone reads as cut paper */
+    '  float t = clamp(v_dd / 45.0, 0.0, 1.0);',
+    '  float shade = 0.990 + 0.040 * pow(1.0 - t, 1.6);',
+    '  shade += 0.007 * smoothstep(4.0, 0.0, v_dd);',
     '  col *= shade;',
     '  gl_FragColor = vec4(col, 1.0);',   /* opaque stock, never see-through */
     '}'
@@ -515,7 +517,7 @@
     var mid = Math.sin(Math.PI * Math.min(1, Math.max(0, t)));
     if (mid < 0.02) return;
     var e = this._fold ? this._fold.edge : 0;
-    this.strip(left, e - 26, e, [0.06, 0.07, 0.06], 0.14 * mid, [0.0, 0.02, 0.06, 1.0]);
+    this.strip(left, e - 30, e, [0.06, 0.07, 0.06], 0.20 * mid, [0.0, 0.03, 0.08, 1.0]);
   };
 
   function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
