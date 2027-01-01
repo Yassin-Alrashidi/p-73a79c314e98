@@ -262,6 +262,10 @@
     var s0 = this.srcOf(v[0]), s1 = this.spread ? this.srcOf(v[1]) : '';
     this.setSrc(this.underImgs[0], s0 || '', 0);
     this.setSrc(this.underImgs[1], s1 || '', this.pw);
+    /* a finished portrait turn leaves both under-layers clipped to nothing;
+       without this the flat page stays invisible until a reload */
+    this.underImgs[0].style.clipPath = 'none';
+    this.underImgs[1].style.clipPath = 'none';
     this._bg = null;
     this._dir = 0;
     this.clear();
