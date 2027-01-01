@@ -62,6 +62,13 @@
     '  vec3 paper = v_face > 0.5 ? mix(u_paperA, u_paperB, v_uv.x) : u_paperA;',
     '  float front = u_hasTex * v_face;',
     '  vec3 col = mix(paper, texture2D(u_tex, v_uv).rgb, front);',
+    /* the blank back carries the reference's soft shade: bright at the free
+       edge, a little deeper toward the fold, no hard band anywhere */
+    '  if (v_face < 0.5) {',
+    '    float d = clamp(v_uv.x, 0.0, 1.0);',
+    '    float sh = 1.0 - 0.26 * smoothstep(0.0, 0.52, d);',
+    '    col = col * sh;',
+    '  }',
     '  float v = v_uv.y, g;',
     '  if (v < 0.15) g = mix(0.55, 0.09, v / 0.15);',
     '  else if (v < 0.33) g = mix(0.09, -0.92, (v - 0.15) / 0.18);',
@@ -301,7 +308,7 @@
         /* left of the fold the page being turned is still flat on the book;
            right of it the page underneath is already showing, as in the
            reference, where the page under is visible from the first frame */
-        var xe = pw * (1 - t);
+        var xe = pw * (1 - Math.pow(t, 1.6));
         this.setSrc(this.underImgs[0], this.srcOf(cur[0]), 0);
         this.setSrc(this.underImgs[1], this.srcOf(nxt[0]), 0);
         this.underImgs[0].style.clipPath = 'inset(0 ' + Math.max(0, pw - xe).toFixed(1) + 'px 0 0)';
@@ -342,7 +349,9 @@
        and the part already over lies flat on the left carrying the next
        page on its back. Nothing of it stays flat on the right, so the turn
        reaches the fold instead of sliding a band across the page. */
-    var f = pw * (1 - t);                 /* where the fold meets the book */
+    /* the fold holds near the right for most of the turn and only sweeps
+       left at the end, as it does in the reference */
+    var f = pw * (1 - Math.pow(t, 1.6));  /* where the fold meets the book */
     /* measured off the reference recording (370x854, 29.97fps): the sheet's
        back shows a band that starts near a quarter of the page, widens to
        just over half at mid-turn and closes to nothing as the page lands */
@@ -350,7 +359,7 @@
        tenth of the page, reaches about half by mid-turn, and closes to
        nothing as the page lands. Past mid-turn the fold itself is closer
        than that, so the fold is what limits the band. */
-    var B = Math.min(0.55, 0.10 + 1.05 * t);
+    var B = Math.min(0.42, 0.10 + 0.75 * t);
     var R = pw * 0.030;                   /* roll radius */
     var wrap = 2 * Math.PI * R;
     var Lf = B * pw + wrap;               /* turned length incl. the roll */
