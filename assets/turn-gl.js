@@ -26,6 +26,7 @@
     'varying vec2 v_uv;',
     'varying float v_dd;',
     'varying float v_face;',
+    'varying vec2 v_sxy;',
     'void main(){',
     '  float X = u_left + a_xy.x;',
     '  float Y = a_xy.y;',
@@ -42,6 +43,7 @@
     '  v_uv = vec2(a_pos.x / u_size.x, a_pos.y / u_size.y);',
     '  v_dd = a_phi;',
     '  v_face = a_face;',
+    '  v_sxy = vec2(px - u_left, py);',
     '  float dz = clamp(0.5 - Z / (2.0 * u_size.x), 0.0, 1.0);',
     '  gl_Position = vec4((px + u_pad.x) / u_book.x * 2.0 - 1.0, 1.0 - (py + u_pad.y) / u_book.y * 2.0, dz, 1.0);',
     '}'
@@ -58,11 +60,14 @@
     'varying vec2 v_uv;',
     'varying float v_dd;',    /* paper distance travelled from the crease */
     'varying float v_face;',
+    'varying vec2 v_sxy;',
+    'uniform vec2 u_size;',
     'const vec3 LIGHT = vec3(-0.6139, -0.7894, 0.0000);',  /* low light, from the top left */
     'void main(){',
     /* only the part of the sheet that has turned is drawn: the part still
        lying flat is the page itself, already on the book underneath */
     '  if (v_dd <= 0.001) discard;',
+    /* the flap never reaches past the page: its free edge is the page edge */
     /* the back of the sheet is the blank side of the stock: white, opaque,
        and only the faintest ghost of the print on the other side */
     '  vec3 col = u_paperA;',
@@ -81,8 +86,9 @@
     '  vec3 nrm = vec3(cos(phi) * u_rn.x, cos(phi) * u_rn.y, sin(phi));',
     '  vec3 L = normalize(vec3(-0.28, -0.40, 0.87));',
     '  float lit = max(dot(nrm, L), 0.0);',
-    '  float shade = 0.985 + 0.015 * lit;',
-    '  shade -= 0.055 * (1.0 - smoothstep(0.0, 2.5, v_dd));',
+    '  float shade = 0.910 + 0.080 * clamp(v_face, 0.0, 1.0);',
+    '  shade += 0.028 * exp(-pow((v_dd - 3.0) / 2.2, 2.0));',
+    '  shade -= 0.075 * (1.0 - smoothstep(0.0, 1.8, v_dd));',
     '  col *= shade;',
     '  gl_FragColor = vec4(col, 1.0);',   /* opaque stock, never see-through */
     '}'
@@ -317,6 +323,16 @@
       var D = 0.5 * pw + fNY * h + 2;
       cs = 0.5 * pw + (-0.5 * pw + D * Math.pow(t, this.easeExp || 1));
     }
+    /* the crease of the peel sweeps the page from its near edge to its far
+       corner as the drag goes on, so the turned paper covers 0..100% of the
+       page. the page underneath is revealed on that same line. */
+    var pcs = [[0, 0], [pw, 0], [0, h], [pw, h]], vMx = -1e9, vMn = 1e9, ci, cvv;
+    for (ci = 0; ci < 4; ci++) {
+      cvv = pcs[ci][0] * fNX + pcs[ci][1] * fNY;
+      if (cvv > vMx) vMx = cvv;
+      if (cvv < vMn) vMn = cvv;
+    }
+    cs = vMx + (vMn - vMx - 30) * Math.min(1, t * 1.20);
     var fcx = fNX * cs, fcy = fNY * cs;
     if (dir > 0) {
       var cur = this.visible(this.page), nxt = this.visible(this.step(1));
@@ -325,7 +341,7 @@
            right of it the page underneath is already showing, as in the
            reference, where the page under is visible from the first frame */
         this.setSrc(this.underImgs[0], this.srcOf(cur[0]), 0);
-        this.setSrc(this.underImgs[1], this.srcOf(cur[0]), 0);
+        this.setSrc(this.underImgs[1], this.srcOf(nxt[0]), 0);
         /* the page under is already showing on the far side of the fold,
            the page being turned still shows on this side of it */
         var big = (pw + h) * 3;
@@ -372,74 +388,74 @@
     }
     this.ahead();
 
-    /* the sheet is folded over from its corner, the way a corner peel
-       works: the fold is a diagonal line that sweeps across the page, the
-       part of the sheet beyond it is mirrored over and lies on this side
-       showing its back, and the roll at the fold rounds the crease */
-    var cx = fcx, cy = fcy;                   /* a point the fold passes through */
-    var nX = fNX, nY = fNY;                   /* unit normal, toward the flat side */
-    var R = pw * 0.022;                       /* radius of the roll at the fold */
-    var wrap = Math.PI * R;                   /* a half turn: the sheet folds over the crease */
+    /* corner peel. the flap is the paper that has turned: it is hinged on a
+       curve that runs from one page edge to the other and sweeps across the
+       page as the drag goes on. its free edge is the page's own corner, so
+       the flap never leaves the page, and its covered area grows from
+       nothing to the whole page. */
+    var R = pw * 0.075;
     var M = this.M, K = this.K, i, j, k;
+    var nX = fNX, nY = fNY, tX = -fNY, tY = fNX;
+    var cc = [[0, 0], [pw, 0], [pw, h], [0, h]];
+    var cu = [], cv2 = [], uMin = 1e9, uMax = -1e9, vMin = 1e9, vMax = -1e9;
+    for (k = 0; k < 4; k++) {
+      var uu0 = cc[k][0] * tX + cc[k][1] * tY, vv0 = cc[k][0] * nX + cc[k][1] * nY;
+      cu.push(uu0); cv2.push(vv0);
+      if (uu0 < uMin) uMin = uu0;
+      if (uu0 > uMax) uMax = uu0;
+      if (vv0 < vMin) vMin = vv0;
+      if (vv0 > vMax) vMax = vv0;
+    }
+    var usp = Math.max(1, uMax - uMin);
+    var bow = -0.05 * (vMax - vMin);
+    var lo = [], hi = [];
+    for (i = 0; i <= M; i++) {
+      var uq = uMin + usp * (i / M), vl = 1e9, vh = -1e9;
+      for (k = 0; k < 4; k++) {
+        var k2 = (k + 1) % 4;
+        if (cu[k] === cu[k2]) continue;
+        if (uq < Math.min(cu[k], cu[k2]) || uq > Math.max(cu[k], cu[k2])) continue;
+        var vi = cv2[k] + (cv2[k2] - cv2[k]) * (uq - cu[k]) / (cu[k2] - cu[k]);
+        if (vi < vl) vl = vi;
+        if (vi > vh) vh = vi;
+      }
+      lo.push(vl); hi.push(vh);
+    }
     var arr = this.mesh, n = 0;
     var gx = [], gy = [], gz = [], gp = [];
-    var tX = -nY, tY = nX;                    /* along the fold line */
-    var s0 = Infinity, s1 = -Infinity;
-    var corn = [[0, 0], [pw, 0], [0, h], [pw, h]];
-    for (k = 0; k < 4; k++) {
-      var sk = (corn[k][0] - cx) * tX + (corn[k][1] - cy) * tY;
-      if (sk < s0) s0 = sk;
-      if (sk > s1) s1 = sk;
-    }
-    /* the fold line bows a few px toward the page, so the edge reads as a
-       tube of paper and not as a ruled line */
-    var BOW = 9.0 * Math.sin(Math.PI * Math.min(1, Math.max(0, t)));
-    var EDGE_OVER = 3;                        /* px the sheet lies over the page */
-    var span = Math.max(1, s1 - s0);
-    for (j = 0; j <= K; j++) {
-      var yy = h * j / K;
+    for (i = 0; i <= M; i++) {
+      var uuu = uMin + usp * (i / M);
+      var sc = cs + bow * Math.sin(Math.PI * (i / M));
+      var v0 = Math.max(sc, lo[i]), v1 = Math.max(v0, hi[i]);
       gx.push([]); gy.push([]); gz.push([]); gp.push([]);
-      for (i = 0; i <= M; i++) {
-        var xx = pw * i / M;
-        var d = (xx - cx) * nX + (yy - cy) * nY;   /* >0: still flat, not turned */
-        var dd = -d, X, Y, Z = 0, phi = 0;
-        var spv = (xx - cx) * tX + (yy - cy) * tY;
-        var bowv = BOW * Math.sin(Math.PI * Math.min(1, Math.max(0, (spv - s0) / span)));
-        if (dd <= 0) {
-          /* the still-flat part lies a few px over the page, so the sheet
-             itself closes the edge and no page pixel shows through it */
-          X = xx + (EDGE_OVER + bowv) * nX;
-          Y = yy + (EDGE_OVER + bowv) * nY;
-          dd = 0;
-        } else {
-          /* the sheet turns a quarter turn over the crease: on the crease it
-             lies face up, by a quarter turn it stands on edge, past that it
-             is the flat back lying on the page. the shading follows that
-             turn, so the edge is a rounded tube of paper and not a band of
-             paint. */
-          phi = Math.min(dd / R, Math.PI);
-          var off = dd < wrap ? dd + R * Math.sin(phi) : 2 * dd - wrap;
-          var bw = Math.min(1, Math.max(0, 1 - dd / (2.2 * R)));
-          off -= bowv * bw;
-          X = xx + off * nX; Y = yy + off * nY;
-          Z = dd < wrap ? R * (1 - Math.cos(phi)) : 2 * R;
-        }
-        gx[j].push(X); gy[j].push(Y); gz[j].push(Z); gp[j].push(dd);
+      for (j = 0; j <= K; j++) {
+        var vv = v0 + (v1 - v0) * (j / K);
+        var dd = vv - sc;
+        var Z = 2 * R * Math.max(0, 1 - dd / (2.4 * R));
+        /* the lift dies out at the page edge, so the turned paper's free edge
+           stays on the page's own boundary instead of bulging past it */
+        var Xp = uuu * tX + vv * nX, Yp = uuu * tY + vv * nY;
+        var eD = Math.min(Math.min(Xp, pw - Xp), Math.min(Yp, h - Yp));
+        Z *= Math.max(0, Math.min(1, eD / 22));
+        gx[i].push(Xp); gy[i].push(Yp);
+        gz[i].push(Z); gp[i].push(dd);
       }
     }
-    for (j = 0; j < K; j++) {
-      for (i = 0; i < M; i++) {
+    for (i = 0; i < M; i++) {
+      for (j = 0; j < K; j++) {
         var quad = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]];
         for (k = 0; k < 6; k++) {
-          var c = quad[k][0], rw = quad[k][1];
-          arr[n++] = pw * c / M; arr[n++] = h * rw / K;   /* material uv */
-          arr[n++] = gx[rw][c]; arr[n++] = gy[rw][c];     /* page position */
-          arr[n++] = gz[rw][c];                           /* lift */
-          arr[n++] = gp[rw][c]; arr[n++] = 0;             /* roll angle, back face */
+          var cq = quad[k][0], rw = quad[k][1];
+          arr[n++] = gx[cq][rw]; arr[n++] = gy[cq][rw];     /* material uv */
+          arr[n++] = gx[cq][rw]; arr[n++] = gy[cq][rw];     /* page position */
+          arr[n++] = gz[cq][rw];                            /* lift */
+          arr[n++] = gp[cq][rw];
+          arr[n++] = gp[cq][rw] / Math.max(1, gp[cq][K]);    /* 0 at the crease, 1 at the free edge */
         }
       }
     }
-    this._fold = { cx: cx, cy: cy, nX: nX, nY: nY, dx: tX, dy: tY, s0: s0, s1: s1, bow: BOW, edge: -EDGE_OVER };
+    this._peel = { cs: cs, bow: bow, uMin: uMin, usp: usp, lo: lo, hi: hi,
+                   tX: tX, tY: tY, nX: nX, nY: nY, R: R, M: M };
     this._edgeX = pw;
     var tilt = (this.tilt || 0) * Math.sin(Math.PI * t);
 
@@ -473,7 +489,8 @@
     gl.uniform1f(this.u.u_R, R);
     gl.uniform2f(this.u.u_rn, -nX, -nY);
     gl.uniform1f(this.u.u_RW, pw * 0.085);
-    gl.uniform2f(this.u.u_rn, -fNX, -fNY);
+    /* the roll faces the turned paper */
+    gl.uniform2f(this.u.u_rn, -nX, -nY);
     void R;
     /* one draw: the front of the sheet carries the page being turned, the
        back is blank paper */
@@ -486,7 +503,7 @@
       gl.uniform1f(this.u.u_hasTex, 0);
     }
     gl.drawArrays(gl.TRIANGLES, 0, n / 6);
-    this.shadows(sheetLeft, 0, t);
+    this.peelShadow(0.67 * Math.sin(Math.PI * Math.min(1, Math.max(0, t))));
     void self;
   };
 
@@ -538,6 +555,49 @@
     gl.drawArrays(gl.TRIANGLES, 0, tris.length);
     gl.depthMask(true);
     gl.enable(gl.DEPTH_TEST);
+  };
+
+  /* a soft band just outside the peel curve, on the page side */
+  GL.prototype.peelShadow = function (a) {
+    if (!this._peel || a < 0.01) return;
+    var F = this._peel, gl = this.gl, W = this.W, h = this.ph, i;
+    var N = 56, quads = [];
+    for (i = 0; i < N; i++) {
+      var i0 = Math.round(F.M * (i / N)), i1 = Math.round(F.M * ((i + 1) / N));
+      var u0 = F.uMin + F.usp * (i / N), u1 = F.uMin + F.usp * ((i + 1) / N);
+      var s0 = F.cs + F.bow * Math.sin(Math.PI * (i / N));
+      var s1 = F.cs + F.bow * Math.sin(Math.PI * ((i + 1) / N));
+      var a0 = Math.min(s0 - 2, F.hi[i0]), b0 = Math.max(s0 - 52, F.lo[i0]);
+      var a1 = Math.min(s1 - 2, F.hi[i1]), b1 = Math.max(s1 - 52, F.lo[i1]);
+      if (a0 <= b0 || a1 <= b1) continue;
+      var A = [u0 * F.tX + a0 * F.nX, u0 * F.tY + a0 * F.nY, 1];
+      var B = [u0 * F.tX + b0 * F.nX, u0 * F.tY + b0 * F.nY, 0];
+      var C = [u1 * F.tX + a1 * F.nX, u1 * F.tY + a1 * F.nY, 1];
+      var D = [u1 * F.tX + b1 * F.nX, u1 * F.tY + b1 * F.nY, 0];
+      quads.push(A, B, D, A, D, C);
+    }
+    if (!quads.length) return;
+    var d = new Float32Array(quads.length * 3);
+    for (i = 0; i < quads.length; i++) {
+      d[i * 3] = (quads[i][0] + this.pad) / (W + this.pad * 2);
+      d[i * 3 + 1] = (quads[i][1] + this.pad) / (h + this.pad * 2);
+      d[i * 3 + 2] = quads[i][2];
+    }
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(false);
+    gl.useProgram(this.sprog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.sbuf);
+    gl.bufferData(gl.ARRAY_BUFFER, d, gl.STREAM_DRAW);
+    gl.enableVertexAttribArray(this.sa.p);
+    gl.vertexAttribPointer(this.sa.p, 2, gl.FLOAT, false, 12, 0);
+    gl.enableVertexAttribArray(this.sa.g);
+    gl.vertexAttribPointer(this.sa.g, 1, gl.FLOAT, false, 12, 8);
+    gl.uniform2f(this.su.u_book, W, h);
+    gl.uniform3f(this.su.u_col, 0.10, 0.11, 0.10);
+    gl.uniform4f(this.su.u_rect, 0, 1, 0, 0);
+    gl.uniform1f(this.su.u_a, a);
+    gl.uniform4f(this.su.u_stops, 0.0, 0.35, 0.70, 1.0);
+    gl.drawArrays(gl.TRIANGLES, 0, quads.length);
   };
 
   /* the page under the sheet carries a short soft shadow, darkest at the
