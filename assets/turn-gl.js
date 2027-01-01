@@ -62,13 +62,7 @@
     '  vec3 paper = v_face > 0.5 ? mix(u_paperA, u_paperB, v_uv.x) : u_paperA;',
     '  float front = u_hasTex * v_face;',
     '  vec3 col = mix(paper, texture2D(u_tex, v_uv).rgb, front);',
-    /* the blank back carries the reference's soft shade: bright at the free
-       edge, a little deeper toward the fold, no hard band anywhere */
-    '  if (v_face < 0.5) {',
-    '    float d = clamp(v_uv.x, 0.0, 1.0);',
-    '    float sh = 1.0 - 0.26 * smoothstep(0.0, 0.52, d);',
-    '    col = col * sh;',
-    '  }',
+
     '  float v = v_uv.y, g;',
     '  if (v < 0.15) g = mix(0.55, 0.09, v / 0.15);',
     '  else if (v < 0.33) g = mix(0.09, -0.92, (v - 0.15) / 0.18);',
