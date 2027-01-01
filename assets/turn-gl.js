@@ -64,11 +64,15 @@
     'uniform vec2 u_size;',
     'uniform vec2 u_corner;',
     'uniform float u_rc;',
+    'uniform vec4 u_ib;',
     'const vec3 LIGHT = vec3(-0.6139, -0.7894, 0.0000);',  /* low light, from the top left */
     'void main(){',
     /* only the part of the sheet that has turned is drawn: the part still
        lying flat is the page itself, already on the book underneath */
     '  if (v_dd <= 0.001) discard;',
+    /* the sheet is clipped to the page's inner rect: it can never paint over
+       the page's border, at the top, the bottom or the side */
+    '  if (v_sxy.x < u_ib.x || v_sxy.x > u_ib.z || v_sxy.y < u_ib.y || v_sxy.y > u_ib.w) discard;',
     /* the sheet's own corner is rounded, the way paper is */
     '  float qx = abs(v_sxy.x - u_corner.x), qy = abs(v_sxy.y - u_corner.y);',
     '  if (qx < u_rc && qy < u_rc) {',
@@ -98,7 +102,11 @@
     '  shade += 0.028 * exp(-pow((v_dd - 3.0) / 2.2, 2.0));',
     '  shade -= 0.075 * (1.0 - smoothstep(0.0, 1.8, v_dd));',
     '  col *= shade;',
-    '  gl_FragColor = vec4(col, 1.0);',   /* opaque stock, never see-through */
+    /* the sheet's edge is feathered by a pixel and a half, the way a cut
+       edge catches light: hard vector edges read as a polygon, not paper */
+    '  float al = smoothstep(0.0, 1.6, v_dd);',
+    '  al *= smoothstep(1.0, 0.992, v_face);',
+    '  gl_FragColor = vec4(col * al, al);',
     '}'
   ].join('\n');
 
@@ -188,7 +196,7 @@
       face: this.gl.getAttribLocation(this.prog, 'a_face')
     };
     this.u = {};
-    ['u_book', 'u_left', 'u_rot', 'u_D', 'u_size', 'u_pad', 'u_tex', 'u_hasTex', 'u_paperA', 'u_R', 'u_RW', 'u_rn', 'u_corner', 'u_rc'].forEach(function (n) { this.u[n] = this.gl.getUniformLocation(this.prog, n); }, this);
+    ['u_book', 'u_left', 'u_rot', 'u_D', 'u_size', 'u_pad', 'u_tex', 'u_hasTex', 'u_paperA', 'u_R', 'u_RW', 'u_rn', 'u_corner', 'u_rc', 'u_ib'].forEach(function (n) { this.u[n] = this.gl.getUniformLocation(this.prog, n); }, this);
     this.sa = { p: this.gl.getAttribLocation(this.sprog, 'a_p'), g: this.gl.getAttribLocation(this.sprog, 'a_g') };
     this.su = {};
     ['u_book', 'u_rect', 'u_a', 'u_col', 'u_stops'].forEach(function (n) { this.su[n] = this.gl.getUniformLocation(this.sprog, n); }, this);
@@ -202,7 +210,7 @@
     this.sverts = new Float32Array(18);
     this.gl.disable(this.gl.DEPTH_TEST);
     this.gl.enable(this.gl.BLEND);
-    this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
+    this.gl.blendFunc(this.gl.ONE, this.gl.ONE_MINUS_SRC_ALPHA);
     this.gl.clearColor(0, 0, 0, 0);
   };
 
@@ -432,11 +440,20 @@
       }
       lo.push(vl); hi.push(vh);
     }
+    /* where the crease actually crosses the page: the bow has to run over
+       that span, or the visible part of the arc comes out straight */
+    var iA = -1, iB = -1;
+    for (i = 0; i <= M; i++) {
+      if (cs <= hi[i] && cs >= lo[i]) { if (iA < 0) iA = i; iB = i; }
+    }
+    if (iA < 0 || iB - iA < 2) { iA = 0; iB = M; }
+    var iSpan = Math.max(1, iB - iA);
     var arr = this.mesh, n = 0;
     var gx = [], gy = [], gz = [], gp = [];
     for (i = 0; i <= M; i++) {
       var uuu = uMin + usp * (i / M);
-      var sc = cs + bow * Math.sin(Math.PI * (i / M));
+      var sv = Math.max(0, Math.min(1, (i - iA) / iSpan));
+      var sc = cs + bow * (1 - 4 * (sv - 0.5) * (sv - 0.5));
       var v0 = Math.max(sc, lo[i]), v1 = Math.max(v0, hi[i]);
       gx.push([]); gy.push([]); gz.push([]); gp.push([]);
       for (j = 0; j <= K; j++) {
@@ -466,6 +483,7 @@
       }
     }
     gl.uniform2f(this.u.u_corner, cc[biC][0], cc[biC][1]);
+    gl.uniform4f(this.u.u_ib, ins - 1, ins - 1, pw - ins + 1, h - ins + 1);
     gl.uniform1f(this.u.u_rc, 13);
     this._peel = { cs: cs, bow: bow, uMin: uMin, usp: usp, lo: lo, hi: hi,
                    tX: tX, tY: tY, nX: nX, nY: nY, R: R, M: M };
@@ -516,7 +534,7 @@
       gl.uniform1f(this.u.u_hasTex, 0);
     }
     gl.drawArrays(gl.TRIANGLES, 0, n / 6);
-    this.peelShadow(0.67 * Math.sin(Math.PI * Math.min(1, Math.max(0, t))));
+    this.peelShadow(0.40 * Math.sin(Math.PI * Math.min(1, Math.max(0, t))));
     void self;
   };
 
