@@ -50,7 +50,8 @@
     'precision mediump float;',
     'uniform sampler2D u_tex;',
     'uniform float u_hasTex;',
-    'uniform float u_R;',     /* radius of the roll, px of paper */
+    'uniform float u_R;',     /* radius of the curl at the crease */
+    'uniform float u_RW;',    /* width of the roll, px of paper */
     'uniform vec2 u_rn;',     /* in-page direction the roll faces: toward the page */
     'uniform vec3 u_paperA;',
     'varying vec2 v_uv;',
@@ -75,9 +76,16 @@
        tone to the light as they run into the fold, and a sharp lip, the
        last 3-5 px, which is the edge of the sheet itself. the roll alone
        reads as fog; the lip alone reads as cut paper */
-    '  float t = clamp(v_dd / 45.0, 0.0, 1.0);',
-    '  float shade = 0.990 + 0.040 * pow(1.0 - t, 1.6);',
-    '  shade += 0.007 * smoothstep(4.0, 0.0, v_dd);',
+    /* measured off the reference, across the edge: flat paper out to 70%
+       of the roll, then a smooth fall from the paper tone to 74% of it by
+       10%, then the lip - the last few px lift back up to 81% - and the
+       edge. 130 px of roll on a 370 px page, so the roll is a third of the
+       width, not a stripe */
+    '  float s = clamp(v_dd / max(1.0, u_RW), 0.0, 1.0);',
+    '  float shade = s > 0.70 ? 1.0',
+    '             : s > 0.10 ? mix(0.740, 1.0, (s - 0.10) / 0.60)',
+    '             : s > 0.03 ? mix(0.812, 0.740, (s - 0.03) / 0.07)',
+    '             : 0.812;',
     '  col *= shade;',
     '  gl_FragColor = vec4(col, 1.0);',   /* opaque stock, never see-through */
     '}'
@@ -169,7 +177,7 @@
       face: this.gl.getAttribLocation(this.prog, 'a_face')
     };
     this.u = {};
-    ['u_book', 'u_left', 'u_rot', 'u_D', 'u_size', 'u_tex', 'u_hasTex', 'u_paperA', 'u_R', 'u_rn'].forEach(function (n) { this.u[n] = this.gl.getUniformLocation(this.prog, n); }, this);
+    ['u_book', 'u_left', 'u_rot', 'u_D', 'u_size', 'u_tex', 'u_hasTex', 'u_paperA', 'u_R', 'u_RW', 'u_rn'].forEach(function (n) { this.u[n] = this.gl.getUniformLocation(this.prog, n); }, this);
     this.sa = { p: this.gl.getAttribLocation(this.sprog, 'a_p'), g: this.gl.getAttribLocation(this.sprog, 'a_g') };
     this.su = {};
     ['u_book', 'u_rect', 'u_a', 'u_col', 'u_stops'].forEach(function (n) { this.su[n] = this.gl.getUniformLocation(this.sprog, n); }, this);
@@ -450,6 +458,7 @@
     gl.uniform2f(this.u.u_size, pw, h);
     gl.uniform3f(this.u.u_paperA, 0.980, 0.969, 0.941);
     gl.uniform1f(this.u.u_R, R);
+    gl.uniform1f(this.u.u_RW, pw * 0.35);
     gl.uniform2f(this.u.u_rn, -fNX, -fNY);
     void R;
     /* one draw: the front of the sheet carries the page being turned, the
@@ -517,7 +526,7 @@
     var mid = Math.sin(Math.PI * Math.min(1, Math.max(0, t)));
     if (mid < 0.02) return;
     var e = this._fold ? this._fold.edge : 0;
-    this.strip(left, e - 30, e, [0.06, 0.07, 0.06], 0.20 * mid, [0.0, 0.03, 0.08, 1.0]);
+    this.strip(left, e - 46, e, [0.06, 0.07, 0.06], 0.24 * mid, [0.0, 0.05, 0.30, 1.0]);
   };
 
   function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
