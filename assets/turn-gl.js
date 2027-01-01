@@ -58,7 +58,8 @@
     'varying float v_phi;',
     'varying float v_face;',
     'void main(){',
-    '  vec3 paper = mix(u_paperA, u_paperB, v_uv.x);',
+    /* the back of the sheet is one flat paper tone: no sheen, no gradient */
+    '  vec3 paper = v_face > 0.5 ? mix(u_paperA, u_paperB, v_uv.x) : u_paperA;',
     '  float front = u_hasTex * v_face;',
     '  vec3 col = mix(paper, texture2D(u_tex, v_uv).rgb, front);',
     '  float v = v_uv.y, g;',
@@ -72,7 +73,7 @@
     '  col = mix(col, g > 0.0 ? u_dark : u_light, abs(g) * step(0.001, v_phi));',
     /* light on the cylinder: the normal turns with the bend, so the value
        travels across the roll instead of clamping to one flat tone */
-    '  if (v_phi > 0.0) {',
+    '  if (v_phi > 0.0 && v_face > 0.5) {',
     '    float u = clamp((gl_FragCoord.x / u_cw - u_bx.x) / max(0.0001, u_bx.y - u_bx.x), 0.0, 1.0);',
     '    float lam = (0.55 + 0.45 * smoothstep(0.0, 0.75, u)) * (1.0 - 0.50 * smoothstep(0.92, 1.0, u));',
     '    col = mix(col, u_light, 0.55 * lam);',
