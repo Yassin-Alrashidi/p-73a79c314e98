@@ -363,6 +363,7 @@
     /* the fold line bows a few px toward the page, so the edge reads as a
        tube of paper and not as a ruled line */
     var BOW = 4.5 * Math.sin(Math.PI * Math.min(1, Math.max(0, t)));
+    var EDGE_OVER = 3;                        /* px the sheet lies over the page */
     var span = Math.max(1, s1 - s0);
     for (j = 0; j <= K; j++) {
       var yy = h * j / K;
@@ -371,14 +372,18 @@
         var xx = pw * i / M;
         var d = (xx - cx) * nX + (yy - cy) * nY;   /* >0: still flat, not turned */
         var dd = -d, X, Y, Z = 0, phi = 0;
+        var spv = (xx - cx) * tX + (yy - cy) * tY;
+        var bowv = BOW * Math.sin(Math.PI * Math.min(1, Math.max(0, (spv - s0) / span)));
         if (dd <= 0) {
-          X = xx - d * nX; Y = yy - d * nY;        /* collapsed onto the fold line */
+          /* the still-flat part lies a few px over the page, so the sheet
+             itself closes the edge and no page pixel shows through it */
+          X = xx - d * nX + (EDGE_OVER + bowv) * nX;
+          Y = yy - d * nY + (EDGE_OVER + bowv) * nY;
         } else {
           phi = Math.min(dd / R, Math.PI);
           var off = 2 * dd - R * Math.sin(phi);
-          var sp = (xx - cx) * tX + (yy - cy) * tY;
           var bw = Math.min(1, Math.max(0, 1 - dd / (2.2 * R)));
-          off -= BOW * Math.sin(Math.PI * Math.min(1, Math.max(0, (sp - s0) / span))) * bw;
+          off -= bowv * bw;
           X = xx - off * nX; Y = yy - off * nY;
           Z = dd < wrap ? R * (1 - Math.cos(phi)) : 2 * R;
         }
@@ -397,7 +402,7 @@
         }
       }
     }
-    this._fold = { cx: cx, cy: cy, nX: nX, nY: nY, dx: tX, dy: tY, s0: s0, s1: s1, bow: BOW };
+    this._fold = { cx: cx, cy: cy, nX: nX, nY: nY, dx: tX, dy: tY, s0: s0, s1: s1, bow: BOW, edge: -EDGE_OVER };
     this._edgeX = pw;
     var tilt = (this.tilt || 0) * Math.sin(Math.PI * t);
 
@@ -491,18 +496,20 @@
     gl.enable(gl.DEPTH_TEST);
   };
 
-  /* the crest: the last few px of the sheet before the edge catch the light
-     and read as the top of the rolled paper. Nothing dark on the sheet. */
+  /* the edge of the sheet. the paper turns away from the light as it nears
+     the fold, so it darkens gradually over the last 60 px and is darkest
+     right at the edge; the page under it carries a short soft shadow. no
+     line, no highlight, no hard edge anywhere. */
   GL.prototype.crease = function (left, t) {
-    this.strip(left, 0, 10, [1.0, 1.0, 1.0], 0.95, [0.95, 0.72, 0.34, 0.0]);
+    var e = this._fold ? this._fold.edge : 0;
+    this.strip(left, e, e + 56, [0.08, 0.08, 0.08], 1.0, [0.145, 0.095, 0.042, 0.0]);
   };
 
-  /* the shadow the rolled edge casts on the page underneath: darkest right
-     at the edge, gone within 44 px, no hard line anywhere */
   GL.prototype.shadows = function (left, f, t) {
     var mid = Math.sin(Math.PI * Math.min(1, Math.max(0, t)));
     if (mid < 0.02) return;
-    this.strip(left, -44, 0, [0.06, 0.07, 0.06], 0.16 * mid, [0.0, 0.12, 0.45, 1.0]);
+    var e = this._fold ? this._fold.edge : 0;
+    this.strip(left, e - 18, e, [0.06, 0.07, 0.06], 0.16 * mid, [0.0, 0.03, 0.08, 1.0]);
   };
 
   function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
