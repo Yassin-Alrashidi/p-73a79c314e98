@@ -1,0 +1,43 @@
+<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Baloo;src:url(../fonts/BalooBhaijaan2[wght].ttf)}
+@font-face{font-family:Archivo;src:url(../fonts/Archivo[wght].ttf)}
+@font-face{font-family:ArchivoBlack;src:url(../fonts/ArchivoBlack-Regular.ttf)}
+@font-face{font-family:Inter;src:url(../fonts/Inter[opsz,wght].ttf)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1190px;height:1684px}
+body{background:#FDFBF6;font-family:Baloo,sans-serif;-webkit-font-smoothing:antialiased}
+.sheet{position:relative;width:1190px;height:1684px;display:flex;flex-direction:column;align-items:center;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(255,255,255,.9), rgba(255,255,255,0) 60%),
+    repeating-linear-gradient(45deg, rgba(47,107,79,.020) 0 2px, rgba(47,107,79,0) 2px 7px),
+    #FDFBF6;
+  padding-top:330px}
+.grain{position:absolute;inset:0;pointer-events:none;opacity:.05;mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='180' height='180' filter='url(%23n)'/></svg>")}
+.badge{position:relative;width:640px;height:640px;border-radius:50%;
+  background:radial-gradient(120% 120% at 38% 26%, #377a59 0%, #2F6B4F 46%, #275a42 100%);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  box-shadow:0 14px 32px rgba(32,52,42,.15), 0 2px 5px rgba(32,52,42,.10)}
+.ring{position:absolute;inset:20px;border-radius:50%;border:2.5px solid rgba(253,251,246,.34);pointer-events:none}
+.badge .bear{width:288px;display:block;margin-bottom:20px}
+.badge .wm{width:360px;display:block}
+.tag{margin-top:78px;font-family:Archivo;font-weight:600;font-size:30px;letter-spacing:11px;color:#2F6B4F;text-transform:uppercase;direction:ltr}
+.contact{margin-top:44px;display:flex;flex-direction:column;align-items:center;gap:18px}
+.rule{width:230px;height:2px;background:#2F6B4F;opacity:.35}
+.phone{font-family:Archivo;font-weight:600;font-size:50px;letter-spacing:5px;color:#2F6B4F;direction:ltr;unicode-bidi:isolate}
+.addr{font-family:Baloo;font-weight:600;font-size:42px;color:#5E7A69;direction:rtl;unicode-bidi:isolate}
+</style></head><body><div class="sheet">
+<div class="grain"></div>
+<div class="badge">
+  <div class="ring"></div>
+  <img class="bear" src="bear-white.png" alt="">
+  <img class="wm" src="wm-white.png" alt="Potela Zone">
+</div>
+<div class="tag">Pasta &amp; Potatoes</div>
+<div class="contact">
+  <div class="rule"></div>
+  <div class="phone">011 532 41 579</div>
+  <div class="addr">السويس الغريب ميدان الكسارة</div>
+</div>
+</div></body></html>

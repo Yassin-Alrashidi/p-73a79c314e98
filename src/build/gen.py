@@ -182,10 +182,10 @@ wraps = [
  {"n":"فرايز موتزرايلد راب","s":"بطاطس + جبنة موتزرايلا / كاتشب ومايونيز + عيش سوري","p":"55"},
 ]
 kumpir = [
- {"n":"كومبير كرسبي","s":"بطاطس مشوي +زبدة / ميكس ليزر + فراخ كرسبي","p":"100"},
- {"n":"كومبير ميكس تشيز","s":"بطاطس مشوي +زبدة + ميكس تشيز","p":"80"},
- {"n":"كومبير بوتيلد","s":"بطاطس مشوي +زبدة / ميكس ليزر + ميكس مدخن","p":"100"},
- {"n":"كومبير فاهيتا","s":"بطاطس مشوي +زبدة / ميكس ليزر + فراخ فاهيتا","p":"120"},
+ {"n":"كومبير كرسبي","s":"بطاطس مشوي + زبدة / ميكس ليزر + فراخ كرسبي","p":"100"},
+ {"n":"كومبير ميكس تشيز","s":"بطاطس مشوي + زبدة + ميكس تشيز","p":"80"},
+ {"n":"كومبير بوتيلد","s":"بطاطس مشوي + زبدة / ميكس ليزر + ميكس مدخن","p":"100"},
+ {"n":"كومبير فاهيتا","s":"بطاطس مشوي + زبدة / ميكس ليزر + فراخ فاهيتا","p":"120"},
 ]
 fries = [
  {"n":"فرايز صغير","p":"25"},
@@ -221,34 +221,8 @@ pages = {
  "08_extras": page("extras", section("اضافات","Extras",extras), footer=False),
 }
 
-# cover
-cover = page("cover", '''
-<div class="grain"></div>
-<div class="spine l"></div>
-<div class="cframe"></div>
-<div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
-<div class="kick">Potela Zone</div>
-<div class="cover">
-  <div class="card"><img src="logo2-clean.png" alt=""></div>
-  <div class="hair"></div>
-  <div class="tag">Pasta &amp; Potatoes</div>
-</div>
-<div class="footline"><div class="fr"></div><div class="ft">Menu</div></div>''', cls="cover-page", footer=False)
-pages["01_cover"] = cover
-
-# back: reuse the brand card's logo area only
-back = page("back", '''
-<div class="grain"></div>
-<div class="spine r"></div>
-<div class="cframe"></div>
-<div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
-<div class="kick">Potela Zone</div>
-<div class="back">
-  <div class="logo"><img src="logo2-clean.png" alt=""></div>
-</div>
-<div class="footline"><div class="fr"></div><div class="ft">Pasta &amp; Potatoes</div></div>''', cls="back-page", footer=False)
-pages["09_back"] = back
-
+# cover + back cover: standalone templates (circle badge design)
+templates = {"01_cover": "tpl_cover.html", "09_back": "tpl_back.html"}
 
 # ---------------- photo pages ----------------
 PHOTO_CSS = """
@@ -290,9 +264,9 @@ photo_pages = {
  "09_ph_classic": photo_page(B+"ph6.jpg", "كلاسيك تشيكن", "فراخ كرسبي + خس + خيار مخلل / صوص تاوزاند + شيدر + تركي مدخن + فرايز", "150", "ساندوتش", "Sandwich"),
  "12_ph_wrap": photo_page(B+"ph7.jpg", "ناشفيل راب", "ناشفيل + خس + شيدر / هاليبينو + عيش سوري", "100", "راب", "Wraps", True),
  "13_ph_wrap2": photo_page(B+"ph8.jpg", "كرسبي راب", "فراخ كرسبي + خس + شيدر / صوص باربيكيو + عيش سوري", "85", "راب", "Wraps"),
- "15_ph_kumpir": photo_page(B+"ph10.jpg", "كومبير كرسبي", "بطاطس مشوي +زبدة / ميكس ليزر + فراخ كرسبي", "100", "كومبير", "Kumpir"),
- "16_ph_kumpir2": photo_page(B+"ph11.jpg", "كومبير بوتيلد", "بطاطس مشوي +زبدة / ميكس ليزر + ميكس مدخن", "100", "كومبير", "Kumpir"),
- "17_ph_kumpir3": photo_page(B+"ph12.jpg", "كومبير ميكس تشيز", "بطاطس مشوي +زبدة + ميكس تشيز", "80", "كومبير", "Kumpir"),
+ "15_ph_kumpir": photo_page(B+"ph10.jpg", "كومبير كرسبي", "بطاطس مشوي + زبدة / ميكس ليزر + فراخ كرسبي", "100", "كومبير", "Kumpir"),
+ "16_ph_kumpir2": photo_page(B+"ph11.jpg", "كومبير بوتيلد", "بطاطس مشوي + زبدة / ميكس ليزر + ميكس مدخن", "100", "كومبير", "Kumpir"),
+ "17_ph_kumpir3": photo_page(B+"ph12.jpg", "كومبير ميكس تشيز", "بطاطس مشوي + زبدة + ميكس تشيز", "80", "كومبير", "Kumpir"),
  "19_ph_fries": photo_page(B+"ph9.jpg", "فرايز شيتوس", "فرايز كرسبي اسبايسي + صوص شيدر + شيتوس + صوص تيكساس", "120", "بطاطس", "Fries"),
 }
 pages.update(photo_pages)
@@ -300,4 +274,9 @@ pages.update(photo_pages)
 for name, doc in pages.items():
     with open(os.path.join(OUT, name + ".html"), "w") as f:
         f.write(doc)
-print("wrote", len(pages), "pages")
+for name, tpl in templates.items():
+    with open(os.path.join(OUT, tpl)) as f:
+        doc = f.read()
+    with open(os.path.join(OUT, name + ".html"), "w") as f:
+        f.write(doc)
+print("wrote", len(pages) + len(templates), "pages")
