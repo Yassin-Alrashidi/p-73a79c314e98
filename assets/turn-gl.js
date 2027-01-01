@@ -346,7 +346,9 @@
     /* measured off the reference recording (370x854, 29.97fps): the sheet's
        back shows a band that starts near a quarter of the page, widens to
        just over half at mid-turn and closes to nothing as the page lands */
-    var B = 0.80 * Math.pow(Math.max(0, Math.sin(Math.PI * t)), 0.8);
+    /* measured on the reference recording: the sheet's back grows steadily
+       from nothing to just over half the page width, then the page lands */
+    var B = t <= 0.80 ? 0.56 * (t / 0.80) : 0.56 * Math.max(0, (1 - t) / 0.20);
     var R = pw * 0.030;                   /* roll radius */
     var wrap = 2 * Math.PI * R;
     var Lf = B * pw + wrap;               /* turned length incl. the roll */
