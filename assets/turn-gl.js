@@ -70,7 +70,7 @@
     '  else g = mix(0.09, 0.55, (v - 0.85) / 0.15);',
     /* the vertical shading belongs to the bend only: the flat parts of the
        sheet show the page as printed */
-    '  col = mix(col, g > 0.0 ? u_dark : u_light, abs(g) * step(0.001, v_phi));',
+    '  col = mix(col, g > 0.0 ? u_dark : u_light, abs(g) * step(0.001, v_phi) * v_face);',
     /* light on the cylinder: the normal turns with the bend, so the value
        travels across the roll instead of clamping to one flat tone */
     '  if (v_phi > 0.0 && v_face > 0.5) {',
@@ -346,14 +346,17 @@
     /* measured off the reference recording (370x854, 29.97fps): the sheet's
        back shows a band that starts near a quarter of the page, widens to
        just over half at mid-turn and closes to nothing as the page lands */
-    /* measured on the reference recording: the sheet's back grows steadily
-       from nothing to just over half the page width, then the page lands */
-    var B = t <= 0.80 ? 0.56 * (t / 0.80) : 0.56 * Math.max(0, (1 - t) / 0.20);
+    /* measured on the reference recording: the blank back starts near a
+       tenth of the page, reaches about half by mid-turn, and closes to
+       nothing as the page lands. Past mid-turn the fold itself is closer
+       than that, so the fold is what limits the band. */
+    var B = Math.min(0.55, 0.10 + 1.05 * t);
     var R = pw * 0.030;                   /* roll radius */
     var wrap = 2 * Math.PI * R;
     var Lf = B * pw + wrap;               /* turned length incl. the roll */
-    /* the fold is not vertical: 5 degrees at the start, 12 at mid-turn */
-    var lean = pw * (0.087 + 0.126 * Math.pow(Math.max(0, Math.sin(Math.PI * t)), 1.2));
+    /* the fold is not vertical: it leans more the further the turn goes,
+       about 6 degrees at the start and 10 at mid-turn on a 390x707 page */
+    var lean = pw * (0.18 + 0.14 * Math.pow(Math.max(0, Math.sin(Math.PI * t)), 1.0));
     var M = this.M, i, k, row;
     var arr = this.mesh;
     var n = 0;
@@ -471,9 +474,11 @@
     }.bind(this);
     /* the shadow is cast by the roll at the fold and travels with it */
     var reach = Math.max(40, (pw - f) * 0.62);
-    band(left + f - reach, reach, 0.24 * mid + 0.07, [0, 0.035, 0.16, 0.05]);
-    band(left + f - 16, 40, 0.22 * mid + 0.05, [0.40, 0.26, 0.10, 0.02]);
-    band(left + f - 4, Math.min(pw - f, 70), 0.26 * Math.min(1, t * 2.6), [0.16, 0.12, 0.07, 0.03]);
+    /* the sheet's back is flat paper, so no shadow may fall on it: every
+       band starts at the fold and reaches right, onto the page underneath */
+    band(left + f, Math.min(reach, pw - f), 0.24 * mid + 0.07, [0, 0.035, 0.16, 0.05]);
+    band(left + f, Math.min(40, pw - f), 0.22 * mid + 0.05, [0.40, 0.26, 0.10, 0.02]);
+    band(left + f, Math.min(pw - f, 70), 0.26 * Math.min(1, t * 2.6), [0.16, 0.12, 0.07, 0.03]);
   };
 
   function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
