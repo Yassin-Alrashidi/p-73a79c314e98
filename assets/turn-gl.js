@@ -15,6 +15,7 @@
     'attribute vec2 a_pos;',   /* material px on the sheet */
     'attribute vec2 a_srf;',   /* bent surface: x on the plane, z depth */
     'attribute float a_phi;',  /* curl angle at this vertex */
+    'attribute float a_face;', /* 1 front of the sheet, 0 its back */
     'uniform vec2 u_book;',    /* stage size in css px */
     'uniform float u_left;',   /* sheet left edge in stage px */
     'uniform float u_rot;',
@@ -22,6 +23,7 @@
     'uniform vec2 u_size;',
     'varying vec2 v_uv;',
     'varying float v_phi;',
+    'varying float v_face;',
     'void main(){',
     '  float X = u_left + a_srf.x;',
     '  float Y = a_pos.y;',
@@ -37,6 +39,7 @@
     '  float py = oy + (RY - oy) * k;',
     '  v_uv = vec2(a_pos.x / u_size.x, a_pos.y / u_size.y);',
     '  v_phi = a_phi;',
+    '  v_face = a_face;',
     '  float dz = clamp(0.5 - Z / (2.0 * u_size.x), 0.0, 1.0);',
     '  gl_Position = vec4(px / u_book.x * 2.0 - 1.0, 1.0 - py / u_book.y * 2.0, dz, 1.0);',
     '}'
@@ -46,15 +49,17 @@
     'precision mediump float;',
     'uniform sampler2D u_tex;',
     'uniform float u_hasTex;',
+    'uniform float u_back;',
     'uniform vec3 u_paperA, u_paperB, u_dark, u_light;',
     'uniform vec2 u_ruv;',
     'uniform vec2 u_bx;',
     'uniform float u_cw;',
     'varying vec2 v_uv;',
     'varying float v_phi;',
+    'varying float v_face;',
     'void main(){',
     '  vec3 paper = mix(u_paperA, u_paperB, v_uv.x);',
-    '  float front = step(v_phi, 0.50) * u_hasTex;',
+    '  float front = u_hasTex * v_face;',
     '  vec3 col = mix(paper, texture2D(u_tex, v_uv).rgb, front);',
     '  float v = v_uv.y, g;',
     '  if (v < 0.15) g = mix(0.55, 0.09, v / 0.15);',
@@ -62,7 +67,9 @@
     '  else if (v < 0.62) g = -0.92;',
     '  else if (v < 0.85) g = mix(-0.92, 0.09, (v - 0.62) / 0.23);',
     '  else g = mix(0.09, 0.55, (v - 0.85) / 0.15);',
-    '  col = mix(col, g > 0.0 ? u_dark : u_light, abs(g) * (v_phi > 0.0 ? 0.0 : 1.0));',
+    /* the vertical shading belongs to the bend only: the flat parts of the
+       sheet show the page as printed */
+    '  col = mix(col, g > 0.0 ? u_dark : u_light, abs(g) * step(0.001, v_phi));',
     /* light on the cylinder: the normal turns with the bend, so the value
        travels across the roll instead of clamping to one flat tone */
     '  if (v_phi > 0.0) {',
@@ -161,10 +168,11 @@
     this.a = {
       pos: this.gl.getAttribLocation(this.prog, 'a_pos'),
       srf: this.gl.getAttribLocation(this.prog, 'a_srf'),
-      phi: this.gl.getAttribLocation(this.prog, 'a_phi')
+      phi: this.gl.getAttribLocation(this.prog, 'a_phi'),
+      face: this.gl.getAttribLocation(this.prog, 'a_face')
     };
     this.u = {};
-    ['u_book', 'u_left', 'u_rot', 'u_D', 'u_size', 'u_tex', 'u_hasTex', 'u_paperA', 'u_paperB', 'u_dark', 'u_light'].forEach(function (n) { this.u[n] = this.gl.getUniformLocation(this.prog, n); }, this);
+    ['u_book', 'u_left', 'u_rot', 'u_D', 'u_size', 'u_tex', 'u_hasTex', 'u_paperA', 'u_paperB', 'u_dark', 'u_light', 'u_back'].forEach(function (n) { this.u[n] = this.gl.getUniformLocation(this.prog, n); }, this);
     this.sa = { p: this.gl.getAttribLocation(this.sprog, 'a_p') };
     this.su = {};
     ['u_book', 'u_rect', 'u_a', 'u_col', 'u_stops'].forEach(function (n) { this.su[n] = this.gl.getUniformLocation(this.sprog, n); }, this);
@@ -290,17 +298,21 @@
       var cur = this.visible(this.page), nxt = this.visible(this.step(1));
       if (!this.spread) {
         /* left of the fold the page being turned is still flat on the book;
-           right of it the next page shows through */
+           right of it the page underneath is already showing, as in the
+           reference, where the page under is visible from the first frame */
         var xe = pw * (1 - t);
         this.setSrc(this.underImgs[0], this.srcOf(cur[0]), 0);
         this.setSrc(this.underImgs[1], this.srcOf(nxt[0]), 0);
         this.underImgs[0].style.clipPath = 'inset(0 ' + Math.max(0, pw - xe).toFixed(1) + 'px 0 0)';
         this.underImgs[1].style.clipPath = 'inset(0 0 0 ' + Math.max(0, xe).toFixed(1) + 'px)';
         sheetSrc = this.srcOf(cur[0]); sheetLeft = 0;
+        /* the sheet's back is blank paper, as in the reference */
+        this._backTex = null;
       } else {
         this.setSrc(this.underImgs[0], this.srcOf(cur[0]), 0);
         this.setSrc(this.underImgs[1], this.srcOf(nxt[1]), this.pw);
         sheetSrc = this.srcOf(cur[1]); sheetLeft = pw;
+        this._backTex = this.texCache[this.srcOf(nxt[1])] || null;
       }
     } else {
       var prv = this.visible(this.step(-1)), cur2 = this.visible(this.page);
@@ -308,10 +320,12 @@
         this.setSrc(this.underImgs[0], this.srcOf(cur2[0]), 0);
         this.setSrc(this.underImgs[1], '', 0);
         sheetSrc = this.srcOf(prv[0]); sheetLeft = 0;
+        this._backTex = this.texCache[this.srcOf(cur2[0])] || null;
       } else {
         this.setSrc(this.underImgs[0], this.srcOf(cur2[0]), 0);
         this.setSrc(this.underImgs[1], this.srcOf(cur2[1]), this.pw);
         sheetSrc = this.srcOf(prv[1]); sheetLeft = pw;
+        this._backTex = this.texCache[this.srcOf(cur2[1])] || null;
       }
     }
 
@@ -322,43 +336,61 @@
     }
     this.ahead();
 
-    /* same geometry as turn.js */
-    /* the lifted sheet winds once around a roll whose radius grows as paper
-       accumulates: nothing of it stays flat */
-    /* the fold travels with the turn and the paper winds onto a roll of
-       fixed radius, so the visible band keeps the reference's width while
-       the number of wraps grows as more of the sheet lifts */
-    var f = pw * (1 - t);
-    var S = pw - f;
-    /* fixed roll that forms early and then travels with the fold: the band
-       keeps the reference's width while the number of wraps grows */
-    var R = Math.max(4, pw * 0.17 * Math.min(1, Math.max(0, (t - 0.05) / 0.30)));
-    var M = this.M, i, maxX = 0;
+    /* the sheet peels off the book the way paper does: the free edge lifts,
+       wraps a roll that is fat mid-turn and closes to nothing at both ends,
+       and the part already over lies flat on the left carrying the next
+       page on its back. Nothing of it stays flat on the right, so the turn
+       reaches the fold instead of sliding a band across the page. */
+    var f = pw * (1 - t);                 /* where the fold meets the book */
+    var R = pw * 0.105 * Math.sin(Math.PI * t);   /* roll radius */
+    /* the fold is not vertical: it sits further left at the top of the page
+       than at the bottom, as the reference's corner peel does */
+    var lean = pw * 0.22;
+    var M = this.M, i, k, row;
     var arr = this.mesh;
-    var stride = 6;
     var n = 0;
-    var phiAt = [];
-    var surfX = [], surfZ = [];
+    var gx = [[], []], gz = [[], []], gp = [[], []], gf = [[], []], gu = [[], []];
     for (i = 0; i <= M; i++) {
-      /* nothing of the roll reaches left of the fold: the winding stops at
-         half a turn and the rest of the sheet sits on top of the roll */
-      var phi = Math.min(Math.PI, (S * i / M) / R);
-      var X = f + R * Math.sin(phi), Z = R * (1 - Math.cos(phi));
-      if (X > maxX) maxX = X;
-      phiAt.push(phi); surfX.push(X); surfZ.push(Z);
-    }
-    for (i = 0; i < M; i++) {
-      var x0 = f + S * i / M, x1 = f + S * (i + 1) / M;
-      /* two triangles: (x0,0) (x1,0) (x1,h)  and (x0,0) (x1,h) (x0,h) */
-      var v = [[x0, 0, i], [x1, 0, i + 1], [x1, h, i + 1], [x0, 0, i], [x1, h, i + 1], [x0, h, i]];
-      for (var k = 0; k < 6; k++) {
-        arr[n++] = v[k][0];
-        arr[n++] = v[k][1];
-        arr[n++] = surfX[v[k][2]];
-        arr[n++] = surfZ[v[k][2]];
-        arr[n++] = phiAt[v[k][2]];
-        arr[n++] = 0;
+      var u = pw * i / M;
+      for (row = 0; row < 2; row++) {
+        var y = row ? h : 0;
+        var fy = f + lean * (y / h - 0.5);
+        if (fy < 0) fy = 0; if (fy > pw) fy = pw;
+        var wrap = Math.min(2 * Math.PI * R, Math.max(0, pw - fy));
+        var X, Z, phi = 0, face = 1, px = u;
+        if (u <= fy) {
+          /* still flat on the book, its face up */
+          X = u; Z = 0;
+        } else {
+          var d = u - fy;
+          if (d <= wrap && R > 0.5) {
+            /* climbing the roll */
+            phi = d / R;
+            X = fy + R * Math.sin(phi);
+            Z = R * (1 - Math.cos(phi));
+            face = phi < Math.PI ? 1 : 0;
+            if (face < 0.5) px = pw - u;
+          } else {
+            /* over the fold and flat again, blank back up */
+            X = fy - (d - wrap); Z = 2.5; face = 0; px = pw - u;
+          }
+        }
+        gx[row].push(X); gz[row].push(Z); gp[row].push(phi); gf[row].push(face); gu[row].push(px);
       }
+    }
+    var maxX = 0;
+    for (i = 0; i < M; i++) {
+      var quad = [[i, 0], [i + 1, 0], [i + 1, 1], [i, 0], [i + 1, 1], [i, 1]];
+      for (k = 0; k < 6; k++) {
+        var c = quad[k][0], rw = quad[k][1];
+        arr[n++] = gu[rw][c];
+        arr[n++] = rw ? h : 0;
+        arr[n++] = gx[rw][c];
+        arr[n++] = gz[rw][c];
+        arr[n++] = gp[rw][c];
+        arr[n++] = gf[rw][c];
+      }
+      if (gx[0][i + 1] > maxX) maxX = gx[0][i + 1];
     }
     this._edgeX = maxX;
     var tilt = (this.tilt || 0) * Math.sin(Math.PI * t);
@@ -380,10 +412,12 @@
     gl.vertexAttribPointer(this.a.srf, 2, gl.FLOAT, false, 24, 8);
     gl.enableVertexAttribArray(this.a.phi);
     gl.vertexAttribPointer(this.a.phi, 1, gl.FLOAT, false, 24, 16);
+    gl.enableVertexAttribArray(this.a.face);
+    gl.vertexAttribPointer(this.a.face, 1, gl.FLOAT, false, 24, 20);
     gl.uniform2f(this.u.u_book, this.W, h);
     gl.uniform1f(this.u.u_left, sheetLeft);
     gl.uniform1f(this.u.u_rot, tilt);
-    gl.uniform1f(this.u.u_D, 1800);
+    gl.uniform1f(this.u.u_D, 900);
     gl.uniform2f(this.u.u_size, pw, h);
     gl.uniform3f(this.u.u_paperA, 0.998, 0.997, 0.994);
     gl.uniform3f(this.u.u_paperB, 0.988, 0.987, 0.981);
@@ -392,8 +426,10 @@
     var rr = Math.max(6, pw * 0.045);
     gl.uniform2f(this.u.u_ruv, rr / pw, rr / h);
     var cw = this.canvas.width, sc = cw / this.W;
-    gl.uniform2f(this.u.u_bx, (sheetLeft + f) * sc, (sheetLeft + f + R) * sc);
+    gl.uniform2f(this.u.u_bx, (sheetLeft + f - R) * sc, (sheetLeft + f + R) * sc);
     gl.uniform1f(this.u.u_cw, cw);
+    /* one draw: the front of the sheet carries the page being turned, the
+       back is blank paper */
     if (this._tex) {
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this._tex);
