@@ -342,10 +342,15 @@
        page on its back. Nothing of it stays flat on the right, so the turn
        reaches the fold instead of sliding a band across the page. */
     var f = pw * (1 - t);                 /* where the fold meets the book */
-    var R = pw * 0.105 * Math.sin(Math.PI * t);   /* roll radius */
-    /* the fold is not vertical: it sits further left at the top of the page
-       than at the bottom, as the reference's corner peel does */
-    var lean = pw * 0.22;
+    /* measured off the reference recording (370x854, 29.97fps): the sheet's
+       back shows a band that starts near a quarter of the page, widens to
+       just over half at mid-turn and closes to nothing as the page lands */
+    var B = 0.80 * Math.pow(Math.max(0, Math.sin(Math.PI * t)), 0.8);
+    var R = pw * 0.030;                   /* roll radius */
+    var wrap = 2 * Math.PI * R;
+    var Lf = B * pw + wrap;               /* turned length incl. the roll */
+    /* the fold is not vertical: 5 degrees at the start, 12 at mid-turn */
+    var lean = pw * (0.087 + 0.126 * Math.pow(Math.max(0, Math.sin(Math.PI * t)), 1.2));
     var M = this.M, i, k, row;
     var arr = this.mesh;
     var n = 0;
@@ -356,23 +361,22 @@
         var y = row ? h : 0;
         var fy = f + lean * (y / h - 0.5);
         if (fy < 0) fy = 0; if (fy > pw) fy = pw;
-        var wrap = Math.min(2 * Math.PI * R, Math.max(0, pw - fy));
         var X, Z, phi = 0, face = 1, px = u;
         if (u <= fy) {
           /* still flat on the book, its face up */
           X = u; Z = 0;
         } else {
-          var d = u - fy;
-          if (d <= wrap && R > 0.5) {
-            /* climbing the roll */
-            phi = d / R;
+          var q = ((u - fy) / Math.max(1, pw - fy)) * Lf;
+          if (q <= wrap) {
+            /* climbing the roll at the fold */
+            phi = q / R;
             X = fy + R * Math.sin(phi);
             Z = R * (1 - Math.cos(phi));
             face = phi < Math.PI ? 1 : 0;
             if (face < 0.5) px = pw - u;
           } else {
             /* over the fold and flat again, blank back up */
-            X = fy - (d - wrap); Z = 2.5; face = 0; px = pw - u;
+            X = fy - (q - wrap); Z = 2.5; face = 0; px = pw - u;
           }
         }
         gx[row].push(X); gz[row].push(Z); gp[row].push(phi); gf[row].push(face); gu[row].push(px);
