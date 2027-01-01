@@ -63,20 +63,19 @@
        the other side, the way a thin menu shows through */
     '  vec3 col = u_paperA;',
     '  if (u_hasTex > 0.5) {',
-    '    col = mix(col, texture2D(u_tex, v_uv).rgb, 0.025);',
+    '    col = mix(col, texture2D(u_tex, v_uv).rgb, 0.035);',
     '  }',
     /* the roll: the sheet turns half a turn around the crease, so the
        surface normal turns with it. Light comes from one fixed direction,
        so brightness is the normal against that light, not a painted ramp:
        the side of the roll facing the light lifts, the side turning away
        falls, and both tangents come back to plain paper */
-    '  float R = max(1.0, u_R);',
-    '  float q = 1.5707963;',
-    '  float phi = v_dd <= q * R ? v_dd / R',
-    '            : q * max(0.0, 1.0 - (v_dd - q * R) / (1.1 * R));',
-    '  vec3 n = vec3(u_rn * sin(phi), cos(phi));',
-    '  float lam = max(0.0, dot(n, LIGHT));',
-    '  float shade = 0.968 + 0.034 * lam;',
+    /* the lip: the last few px of paper lift towards the light as they run
+       into the fold, so the edge itself is the brightest part of the sheet
+       and it falls away fast. a sharp peak is what reads as thickness; a
+       long ramp reads as fog */
+    '  float lip = exp(-v_dd / 4.5);',
+    '  float shade = 1.0 + 0.035 * lip;',
     '  col *= shade;',
     '  gl_FragColor = vec4(col, 1.0);',   /* opaque stock, never see-through */
     '}'
