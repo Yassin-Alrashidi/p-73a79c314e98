@@ -22,6 +22,7 @@
     'uniform float u_rot;',
     'uniform float u_D;',
     'uniform vec2 u_size;',
+    'uniform vec2 u_pad;',
     'varying vec2 v_uv;',
     'varying float v_dd;',
     'varying float v_face;',
@@ -42,7 +43,7 @@
     '  v_dd = a_phi;',
     '  v_face = a_face;',
     '  float dz = clamp(0.5 - Z / (2.0 * u_size.x), 0.0, 1.0);',
-    '  gl_Position = vec4(px / u_book.x * 2.0 - 1.0, 1.0 - py / u_book.y * 2.0, dz, 1.0);',
+    '  gl_Position = vec4((px + u_pad.x) / u_book.x * 2.0 - 1.0, 1.0 - (py + u_pad.y) / u_book.y * 2.0, dz, 1.0);',
     '}'
   ].join('\n');
 
@@ -59,33 +60,29 @@
     'varying float v_face;',
     'const vec3 LIGHT = vec3(-0.6139, -0.7894, 0.0000);',  /* low light, from the top left */
     'void main(){',
-    /* the paper itself: one flat tone. The back of the sheet is the same
-       stock, so the only thing on it is a very faint ghost of the print on
-       the other side, the way a thin menu shows through */
+    /* only the part of the sheet that has turned is drawn: the part still
+       lying flat is the page itself, already on the book underneath */
+    '  if (v_dd <= 0.001) discard;',
+    /* the back of the sheet is the blank side of the stock: white, opaque,
+       and only the faintest ghost of the print on the other side */
     '  vec3 col = u_paperA;',
     '  if (u_hasTex > 0.5) {',
-    '    col = mix(col, texture2D(u_tex, v_uv).rgb, 0.035);',
+    '    col = mix(col, texture2D(u_tex, v_uv).rgb, 0.015);',
     '  }',
-    /* the roll: the sheet turns half a turn around the crease, so the
-       surface normal turns with it. Light comes from one fixed direction,
-       so brightness is the normal against that light, not a painted ramp:
-       the side of the roll facing the light lifts, the side turning away
-       falls, and both tangents come back to plain paper */
-    /* two things together make the sheet read as paper with a thickness:
-       a wide roll, where the last ~40 px of paper open up from the plain
-       tone to the light as they run into the fold, and a sharp lip, the
-       last 3-5 px, which is the edge of the sheet itself. the roll alone
-       reads as fog; the lip alone reads as cut paper */
-    /* measured off the reference, across the edge: flat paper out to 70%
-       of the roll, then a smooth fall from the paper tone to 74% of it by
-       10%, then the lip - the last few px lift back up to 81% - and the
-       edge. 130 px of roll on a 370 px page, so the roll is a third of the
-       width, not a stripe */
-    '  float s = clamp(v_dd / max(1.0, u_RW), 0.0, 1.0);',
-    '  float shade = s > 0.70 ? 1.0',
-    '             : s > 0.10 ? mix(0.740, 1.0, (s - 0.10) / 0.60)',
-    '             : s > 0.03 ? mix(0.812, 0.740, (s - 0.03) / 0.07)',
-    '             : 0.812;',
+    /* the crease is tight: the paper turns a quarter turn over ~45 px and
+       the last few px are the edge of the sheet itself, brighter than the
+       paper just behind it. a narrow fall and a bright lip, not a band. */
+    /* the paper turns a quarter turn over the crease, so the surface normal
+       swings from lying along the page (at the crease) to pointing straight
+       up (on the flat back). one fixed light, and the brightness is the
+       normal against it: a dark line in the crease, a lit roll, plain paper
+       beyond it. */
+    '  float phi = clamp(v_dd / max(1.0, u_R), 0.0, 1.5708);',
+    '  vec3 nrm = vec3(cos(phi) * u_rn.x, cos(phi) * u_rn.y, sin(phi));',
+    '  vec3 L = normalize(vec3(-0.28, -0.40, 0.87));',
+    '  float lit = max(dot(nrm, L), 0.0);',
+    '  float shade = 0.965 + 0.035 * lit;',
+    '  shade -= 0.090 * (1.0 - smoothstep(0.0, 3.5, v_dd));',
     '  col *= shade;',
     '  gl_FragColor = vec4(col, 1.0);',   /* opaque stock, never see-through */
     '}'
@@ -177,7 +174,7 @@
       face: this.gl.getAttribLocation(this.prog, 'a_face')
     };
     this.u = {};
-    ['u_book', 'u_left', 'u_rot', 'u_D', 'u_size', 'u_tex', 'u_hasTex', 'u_paperA', 'u_R', 'u_RW', 'u_rn'].forEach(function (n) { this.u[n] = this.gl.getUniformLocation(this.prog, n); }, this);
+    ['u_book', 'u_left', 'u_rot', 'u_D', 'u_size', 'u_pad', 'u_tex', 'u_hasTex', 'u_paperA', 'u_R', 'u_RW', 'u_rn'].forEach(function (n) { this.u[n] = this.gl.getUniformLocation(this.prog, n); }, this);
     this.sa = { p: this.gl.getAttribLocation(this.sprog, 'a_p'), g: this.gl.getAttribLocation(this.sprog, 'a_g') };
     this.su = {};
     ['u_book', 'u_rect', 'u_a', 'u_col', 'u_stops'].forEach(function (n) { this.su[n] = this.gl.getUniformLocation(this.sprog, n); }, this);
@@ -209,10 +206,15 @@
     this.underImgs[0].style.width = this.pw + 'px'; this.underImgs[0].style.height = h + 'px';
     this.underImgs[1].style.width = this.pw + 'px'; this.underImgs[1].style.height = h + 'px';
     this.underImgs[1].style.left = this.pw + 'px';
-    this.canvas.width = Math.round(w * dpr);
-    this.canvas.height = Math.round(h * dpr);
-    this.canvas.style.width = w + 'px';
-    this.canvas.style.height = h + 'px';
+    /* the canvas reaches past the page on every side, so a lifted corner can
+       stand outside the book instead of being cut at its edge */
+    var pad = this.pad = 46;
+    this.canvas.width = Math.round((w + pad * 2) * dpr);
+    this.canvas.height = Math.round((h + pad * 2) * dpr);
+    this.canvas.style.width = (w + pad * 2) + 'px';
+    this.canvas.style.height = (h + pad * 2) + 'px';
+    this.canvas.style.left = (-pad) + 'px';
+    this.canvas.style.top = (-pad) + 'px';
     this.W = w;
     this._bg = null;
     this.clear();
@@ -282,6 +284,7 @@
     this.underImgs[1].style.clipPath = 'none';
     this._bg = null;
     this._dir = 0;
+    this.fold = null;
     this.clear();
     this.ahead();
   };
@@ -300,12 +303,21 @@
     t = t < 0 ? 0 : (t > 1 ? 1 : t);
     this._dir = dir; this._t = t;
     var sheetSrc, sheetLeft = 0;
-    var fNX = 0.5, fNY = 0.866;
-    /* the fold starts on the top-right corner and sweeps, staying parallel,
-       until it has passed the opposite corner: distance swept, not a slide */
-    var D = 0.5 * pw + fNY * h + 2;
-    var fS = -0.5 * pw + D * Math.pow(t, this.easeExp || 1);
-    var fcx = pw + fNX * fS, fcy = fNY * fS;
+    var fNX, fNY, cs;
+    if (this.fold) {
+      /* the crease follows the finger: its normal is the line the finger
+         travelled, and its offset starts at the point the finger grabbed,
+         so the grabbed point mirrors onto the finger itself */
+      fNX = this.fold.nx; fNY = this.fold.ny;
+      cs = this.fold.cs0 + (this.fold.csEnd - this.fold.cs0) * t;
+    } else {
+      /* a tap or a button turns the page the way the reference does on its
+         own: a corner peel sweeping across the book */
+      fNX = 0.5; fNY = 0.866;
+      var D = 0.5 * pw + fNY * h + 2;
+      cs = 0.5 * pw + (-0.5 * pw + D * Math.pow(t, this.easeExp || 1));
+    }
+    var fcx = fNX * cs, fcy = fNY * cs;
     if (dir > 0) {
       var cur = this.visible(this.page), nxt = this.visible(this.step(1));
       if (!this.spread) {
@@ -366,7 +378,7 @@
        showing its back, and the roll at the fold rounds the crease */
     var cx = fcx, cy = fcy;                   /* a point the fold passes through */
     var nX = fNX, nY = fNY;                   /* unit normal, toward the flat side */
-    var R = pw * 0.045;                       /* radius of the roll at the fold */
+    var R = pw * 0.050;                       /* radius of the roll at the fold */
     var wrap = Math.PI * R / 2;               /* a quarter turn on the crease */
     var M = this.M, K = this.K, i, j, k;
     var arr = this.mesh, n = 0;
@@ -396,8 +408,8 @@
         if (dd <= 0) {
           /* the still-flat part lies a few px over the page, so the sheet
              itself closes the edge and no page pixel shows through it */
-          X = xx - d * nX + (EDGE_OVER + bowv) * nX;
-          Y = yy - d * nY + (EDGE_OVER + bowv) * nY;
+          X = xx + (EDGE_OVER + bowv) * nX;
+          Y = yy + (EDGE_OVER + bowv) * nY;
           dd = 0;
         } else {
           /* the sheet turns a quarter turn over the crease: on the crease it
@@ -409,7 +421,7 @@
           var off = dd < wrap ? R * Math.sin(phi) : R + (dd - wrap);
           var bw = Math.min(1, Math.max(0, 1 - dd / (2.2 * R)));
           off -= bowv * bw;
-          X = xx - off * nX; Y = yy - off * nY;
+          X = xx + off * nX; Y = yy + off * nY;
           Z = R * (1 - Math.cos(phi));
         }
         gx[j].push(X); gy[j].push(Y); gz[j].push(Z); gp[j].push(dd);
@@ -451,14 +463,16 @@
     gl.vertexAttribPointer(this.a.phi, 1, gl.FLOAT, false, 28, 20);
     gl.enableVertexAttribArray(this.a.face);
     gl.vertexAttribPointer(this.a.face, 1, gl.FLOAT, false, 28, 24);
-    gl.uniform2f(this.u.u_book, this.W, h);
+    gl.uniform2f(this.u.u_book, this.W + this.pad * 2, h + this.pad * 2);
+    gl.uniform2f(this.u.u_pad, this.pad, this.pad);
     gl.uniform1f(this.u.u_left, sheetLeft);
     gl.uniform1f(this.u.u_rot, tilt);
     gl.uniform1f(this.u.u_D, 900);
     gl.uniform2f(this.u.u_size, pw, h);
-    gl.uniform3f(this.u.u_paperA, 0.980, 0.969, 0.941);
+    gl.uniform3f(this.u.u_paperA, 0.986, 0.986, 0.982);
     gl.uniform1f(this.u.u_R, R);
-    gl.uniform1f(this.u.u_RW, pw * 0.35);
+    gl.uniform2f(this.u.u_rn, -nX, -nY);
+    gl.uniform1f(this.u.u_RW, pw * 0.085);
     gl.uniform2f(this.u.u_rn, -fNX, -fNY);
     void R;
     /* one draw: the front of the sheet carries the page being turned, the
@@ -474,6 +488,12 @@
     gl.drawArrays(gl.TRIANGLES, 0, n / 6);
     this.shadows(sheetLeft, 0, t);
     void self;
+  };
+
+  /* the crease handed in by the drag: normal (the way the finger travelled)
+     and the offsets the crease starts and ends at, along that normal */
+  GL.prototype.setFold = function (nx, ny, cs0, csEnd) {
+    this.fold = { nx: nx, ny: ny, cs0: cs0, csEnd: csEnd };
   };
 
   /* a band that follows the bowed fold line. o0..o1 are offsets measured
@@ -497,8 +517,8 @@
     }
     var d = new Float32Array(tris.length * 3);
     for (i = 0; i < tris.length; i++) {
-      d[i * 3] = tris[i][0] / W;
-      d[i * 3 + 1] = tris[i][1] / h;
+      d[i * 3] = (tris[i][0] + this.pad) / (W + this.pad * 2);
+      d[i * 3 + 1] = (tris[i][1] + this.pad) / (h + this.pad * 2);
       d[i * 3 + 2] = tris[i][2];
     }
     gl.disable(gl.DEPTH_TEST);
@@ -526,7 +546,7 @@
     var mid = Math.sin(Math.PI * Math.min(1, Math.max(0, t)));
     if (mid < 0.02) return;
     var e = this._fold ? this._fold.edge : 0;
-    this.strip(left, e - 46, e, [0.06, 0.07, 0.06], 0.24 * mid, [0.0, 0.05, 0.30, 1.0]);
+    this.strip(left, e - 22, e - 1, [0.10, 0.11, 0.10], 0.20 * mid, [0.0, 0.12, 0.45, 1.0]);
   };
 
   function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
@@ -541,7 +561,7 @@
       if (t0 === null) t0 = ts;
       var k = (ts - t0) / dur; k = k < 0 ? 0 : (k > 1 ? 1 : k);
       var e = ease(k);
-      a.t = dir > 0 ? start + (1 - start) * e : start * (1 - e);
+      a.t = noStep ? start * (1 - e) : start + (1 - start) * e;
       self.pose(dir, a.t);
       if (k < 1) requestAnimationFrame(step);
       else {

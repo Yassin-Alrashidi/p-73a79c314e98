@@ -7,25 +7,26 @@
 <meta name="theme-color" content="#a8a8a8">
 <title>POTELA ZONE - Menu</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23a8a8a8'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/style.css?v=72dcded985">
+<link rel="stylesheet" href="assets/style.css?v=f1aea34b8b">
 </head>
 <body>
 <div id="stage">
   <header id="bar">
     <span id="brand">POTELA ZONE</span>
     <span id="barSpacer"></span>
-    <button class="ico" id="bHome" type="button" aria-label="First page"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-6v-6h-4v6H4z"/></svg></button>
-    <button class="ico" id="bSearch" type="button" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></button>
-    <button class="ico" id="bThumbs" type="button" aria-label="Pages"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button>
-    <span id="pager"><input id="pgInput" type="text" inputmode="numeric" value="1" aria-label="Page number"><span id="pgTotal">/ 21</span></span>
-    <button class="ico" id="bPrevTop" type="button" aria-label="Previous page"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <button class="ico" id="bNextTop" type="button" aria-label="Next page"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
-    <button class="ico" id="bSound" type="button" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 8a5 5 0 010 8" class="wave"/></svg></button>
-    <button class="ico" id="bZoom" type="button" aria-label="Zoom"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M8.5 11h5M11 8.5v5"/></svg></button>
-    <button class="ico" id="bMark" type="button" aria-label="Bookmarks"><svg viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></svg></button>
-    <button class="ico" id="bPrint" type="button" aria-label="Print"><svg viewBox="0 0 24 24"><path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="7" rx="1"/><path d="M7 14h10v6H7z"/></svg></button>
-    <button class="ico" id="bFull" type="button" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-    <button class="ico" id="bShare" type="button" aria-label="Share"><svg viewBox="0 0 24 24"><path d="M12 16V4M8 8l4-4 4 4"/><path d="M5 14v5h14v-5"/></svg></button>
+    <button class="ico round" id="bFull" type="button" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button class="ico round" id="bHelp" type="button" aria-label="Help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 015 .5c0 1.5-2.5 2-2.5 3.5"/><circle cx="12" cy="17" r=".6" fill="currentColor" stroke="none"/></svg></button>
+    <span id="barHidden" hidden>
+      <button class="ico" id="bHome" type="button" aria-label="First page"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-6v-6h-4v6H4z"/></svg></button>
+      <span id="pager"><input id="pgInput" type="text" inputmode="numeric" value="1" aria-label="Page number"><span id="pgTotal">/ 21</span></span>
+      <button class="ico" id="bPrevTop" type="button" aria-label="Previous page"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="ico" id="bNextTop" type="button" aria-label="Next page"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button class="ico" id="bMark" type="button" aria-label="Bookmarks"><svg viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></svg></button>
+      <button class="ico" id="bPrint" type="button" aria-label="Print"><svg viewBox="0 0 24 24"><path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="7" rx="1"/><path d="M7 14h10v6H7z"/></svg></button>
+      <button class="ico" id="bShare" type="button" aria-label="Share"><svg viewBox="0 0 24 24"><path d="M12 16V4M8 8l4-4 4 4"/><path d="M5 14v5h14v-5"/></svg></button>
+      <span id="counter">1 / 21</span>
+      <button id="railPill" type="button" aria-label="Sections" aria-expanded="false"><span id="railPillTxt">وجبات</span></button>
+    </span>
   </header>
 
   <div id="bookWrap"><div id="book"></div></div>
@@ -35,8 +36,12 @@
     <div class="rail-body" id="railBody"></div>
   </div>
   <div id="bottomBar">
-    <div id="counter">1 / 21</div>
-    <button id="railPill" type="button" aria-label="Sections" aria-expanded="false"><span id="railPillTxt">وجبات</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+    <button class="ico bot" id="bThumbs" type="button" aria-label="Pages"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button>
+    <button class="ico bot" id="bSpread" type="button" aria-label="Two pages"><svg viewBox="0 0 24 24"><path d="M12 6c-2-1.4-5-1.6-8-1v13c3-.6 6-.4 8 1"/><path d="M12 6c2-1.4 5-1.6 8-1v13c-3-.6-6-.4-8 1"/></svg></button>
+    <button class="ico bot" id="bZoom" type="button" aria-label="Zoom"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M8.5 11h5M11 8.5v5"/></svg></button>
+    <button class="ico bot" id="bSound" type="button" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 8a5 5 0 010 8" class="wave"/></svg></button>
+    <button class="ico bot" id="bSearch" type="button" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></button>
+    <button class="ico bot" id="bMore" type="button" aria-label="More"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg></button>
   </div>
 
   <div id="sheet">
@@ -50,9 +55,9 @@
   <div id="boot"><span class="ring"></span></div>
 </div>
 <noscript><p class="noscript">This menu needs JavaScript.</p></noscript>
-<script>window.__V='09120bb97f';</script>
-<script src="assets/turn.js?v=4ad4b42abd"></script>
-<script src="assets/turn-gl.js?v=fe6bd32895"></script>
-<script src="assets/app.js?v=0c71da3032"></script>
+<script>window.__V='e18840fe9f';</script>
+<script src="assets/turn.js?v=6602b8a8e5"></script>
+<script src="assets/turn-gl.js?v=b267a2da32"></script>
+<script src="assets/app.js?v=638a8510a1"></script>
 </body>
 </html>

@@ -368,6 +368,39 @@
   document.getElementById('bPrint').addEventListener('click', doPrint);
   document.getElementById('bFull').addEventListener('click', toggleFull);
   document.getElementById('bShare').addEventListener('click', doShare);
+  var bSpread = document.getElementById('bSpread'), bMore = document.getElementById('bMore'), bHelp = document.getElementById('bHelp');
+  if (bSpread) bSpread.addEventListener('click', function () {
+    if (!flip) return;
+    flip.spread = !flip.spread;
+    bSpread.classList.toggle('on', flip.spread);
+    fit();
+  });
+  if (bMore) bMore.addEventListener('click', function () {
+    openSheet('المزيد', '<div id="moreList">' +
+      '<button type="button" data-a="home">أول صفحة</button>' +
+      '<button type="button" data-a="mark">العلامات</button>' +
+      '<button type="button" data-a="print">طباعة</button>' +
+      '<button type="button" data-a="share">مشاركة</button>' +
+      '</div>', function () {
+        var L = document.getElementById('moreList');
+        if (!L) return;
+        L.addEventListener('click', function (e) {
+          var b = e.target.closest('button'); if (!b) return;
+          var a = b.getAttribute('data-a');
+          closeSheet();
+          if (a === 'home') go(0);
+          else if (a === 'mark') marksPanel();
+          else if (a === 'print') doPrint();
+          else if (a === 'share') doShare();
+        });
+      });
+  });
+  if (bHelp) bHelp.addEventListener('click', function () {
+    openSheet('POTELA ZONE', '<p style="margin:0 0 8px">منيو بوتيلا زون — اسحب الورقة أو اضغط على الجنبين لتقليب الصفحات.</p>' +
+      '<p style="margin:0;color:#666;font-size:13px">011 532 41 579 — السويس الجديد، ميدان الكسارة</p>');
+  });
+  /* the reference shows its bars as the book opens, then lets them go */
+  setTimeout(function () { if (stage && !stage.classList.contains('ui-hidden')) stage.classList.add('ui-hidden'); }, 2600);
   document.getElementById('bSound').addEventListener('click', function () {
     prefs.sound = !prefs.sound; save(); soundBtn();
     if (prefs.sound) playFlip();

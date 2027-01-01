@@ -325,7 +325,7 @@
       if (a.cancelled) return;
       if (t0 === null) t0 = ts;
       var k = clamp((ts - t0) / dur, 0, 1), e = ease(k);
-      a.t = dir > 0 ? start + (1 - start) * e : start * (1 - e);
+      a.t = noStep ? start * (1 - e) : start + (1 - start) * e;
       self.pose(dir, a.t);
       if (k < 1) requestAnimationFrame(step);
       else {
@@ -359,6 +359,29 @@
   /* event time, so a slow handler or a busy frame cannot fake a slow finger */
   function ets(e) { return (e && e.timeStamp) ? e.timeStamp : Date.now(); }
 
+  /* the crease is the line the grabbed point mirrors across to reach the
+     finger: it passes halfway between them, square to the line between them.
+     So it starts under the finger, follows it, and turns with the angle the
+     finger travels in, from wherever on the page the drag began. Returns the
+     turn's progress, 0 at the grab and 1 once the crease has passed the book. */
+  Turn.prototype.foldAt = function (s, cx, cy) {
+    var fx = cx - s.rectL, fy = cy - s.rectT;
+    var dx = fx - s.gx, dy = fy - s.gy;
+    var len = Math.sqrt(dx * dx + dy * dy);
+    var t = 0;
+    if (len >= 0.5) {
+      var nx = dx / len, ny = dy / len;
+      var cs0 = s.gx * nx + s.gy * ny;
+      var w = this.pw, h = this.ph;
+      var csEnd = Math.max(0, w * nx, h * ny, w * nx + h * ny) + 4;
+      var csF = ((s.gx + fx) * 0.5) * nx + ((s.gy + fy) * 0.5) * ny;
+      var span = csEnd - cs0;
+      t = span > 1 ? clamp((csF - cs0) / span, 0, 1) : 0;
+      if (this.setFold) this.setFold(nx, ny, cs0, csEnd);
+    }
+    return t;
+  };
+
   Turn.prototype.bindPointer = function () {
     var self = this, start = null;
     document.addEventListener('pointerdown', function (e) {
@@ -367,7 +390,8 @@
       var r = self.host.getBoundingClientRect();
       var rel = ((e.clientY - r.top) / Math.max(1, r.height)) - 0.5;
       self.tilt = clamp(rel * 0.42, -0.19, 0.19) * (self.spread ? -1 : 1);
-      start = { x: e.clientX, y: e.clientY, t: ets(e), dir: 0, moved: false, hist: [], vt: ets(e), v: 0 };
+      start = { x: e.clientX, y: e.clientY, t: ets(e), dir: 0, moved: false, hist: [], vt: ets(e), v: 0,
+        rectL: r.left, rectT: r.top, gx: e.clientX - r.left, gy: e.clientY - r.top };
     });
     document.addEventListener('pointermove', function (e) {
       if (!start) return;
@@ -385,15 +409,15 @@
       var dir = dx < 0 ? 1 : -1;
       if (self.step(dir) === self.page) { start.dir = 0; return; }
       start.dir = dir;
-      var t = clamp(Math.abs(dx) / self.pw, 0, 1);
-      self.pose(dir, dir > 0 ? t : 1 - t);
+      var t = self.foldAt(start, e.clientX, e.clientY);
+      self.pose(dir, t);
     });
     function up(e) {
       if (!start) return;
       var s = start; start = null;
       var dx = (e.clientX || 0) - s.x, dt = ets(e) - s.t;
       if (!s.moved || !s.dir) { self.render(); return; }
-      var t = clamp(Math.abs(dx) / self.pw, 0, 1);
+      var t = self.foldAt(s, e.clientX || s.x, e.clientY || s.y);
       /* speed over the last 100ms of the drag; a finger that rested before
          lifting carries none */
       var speed = 0;
@@ -416,8 +440,8 @@
         self.flippingTime = base;
         if (s.dir > 0) self.flipNext(); else self.flipPrev();
       } : null;
-      if (go) self.animate(s.dir, s.dir > 0 ? t : 1 - t, second);
-      else self.animate(-s.dir, s.dir > 0 ? t : 1 - t, null, true);
+      if (go) self.animate(s.dir, t, second);
+      else self.animate(s.dir, t, null, true);
       setTimeout(function () { self.flippingTime = base; }, 900);
     }
     document.addEventListener('pointerup', up);
