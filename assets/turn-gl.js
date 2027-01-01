@@ -64,16 +64,10 @@
        comes through, the way print shows through thin menu stock */
     '  vec3 col = u_paperA;',
     '  if (u_hasTex > 0.5) {',
-    '    col = mix(col, texture2D(u_tex, v_uv).rgb, 0.04);',
+    '    col = mix(col, texture2D(u_tex, v_uv).rgb, 0.02);',
     '  }',
     /* the rolled edge of the sheet: a soft dark line where the paper
        leaves the page, lifting to the plain paper at the top of the roll */
-    '  if (v_phi > 0.0 && v_phi < 3.14) {',
-    '    float h = 0.5 * (1.0 - cos(v_phi));',
-    '    float k = smoothstep(0.02, 0.22, h) * (1.0 - smoothstep(0.30, 0.85, h));',
-    '    col = mix(col, vec3(0.780, 0.772, 0.758), 0.72 * k);',
-    '    col = mix(col, vec3(0.985, 0.982, 0.975), 0.30 * smoothstep(0.55, 0.95, h) * (1.0 - smoothstep(0.97, 1.0, h)));',
-    '  }',
     '  gl_FragColor = vec4(col, 1.0);',
     '}'
   ].join('\n');
@@ -418,7 +412,7 @@
     gl.uniform1f(this.u.u_rot, tilt);
     gl.uniform1f(this.u.u_D, 900);
     gl.uniform2f(this.u.u_size, pw, h);
-    gl.uniform3f(this.u.u_paperA, 0.998, 0.997, 0.994);
+    gl.uniform3f(this.u.u_paperA, 0.980, 0.969, 0.941);
     gl.uniform3f(this.u.u_paperB, 0.988, 0.987, 0.981);
     gl.uniform3f(this.u.u_dark, 0.078, 0.102, 0.078);
     gl.uniform3f(this.u.u_light, 1.0, 0.992, 0.969);
@@ -434,7 +428,57 @@
       gl.uniform1f(this.u.u_hasTex, 0);
     }
     gl.drawArrays(gl.TRIANGLES, 0, n / 6);
+    this.crease(sheetLeft, t);
     void self;
+  };
+
+  /* the line where the rolled edge leaves the page: a narrow dark line with
+     a hard start and a fast fade, painted in screen space so it stays two or
+     three pixels wide whatever the mesh is doing */
+  GL.prototype.band = function (left, off0, w, col, a, stops) {
+    var gl = this.gl, W = this.W, h = this.ph, pw = this.pw;
+    var F = this._fold;
+    if (!F) return;
+    var big = (pw + h) * 3;
+    var dx = -F.nY, dy = F.nX;
+    var ox = F.cx + F.nX * off0, oy = F.cy + F.nY * off0;
+    var ax = left + ox + dx * big, ay = oy + dy * big;
+    var bx = left + ox - dx * big, by = oy - dy * big;
+    var ex = F.nX * w, ey = F.nY * w;
+    var v = [
+      [ax, ay, 0], [ax + ex, ay + ey, 1], [bx + ex, by + ey, 1],
+      [ax, ay, 0], [bx + ex, by + ey, 1], [bx, by, 0]
+    ];
+    var d = new Float32Array(18);
+    for (var i = 0; i < 6; i++) {
+      d[i * 3] = v[i][0] / W;
+      d[i * 3 + 1] = v[i][1] / h;
+      d[i * 3 + 2] = v[i][2];
+    }
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(false);
+    gl.useProgram(this.sprog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.sbuf);
+    gl.bufferData(gl.ARRAY_BUFFER, d, gl.STREAM_DRAW);
+    gl.enableVertexAttribArray(this.sa.p);
+    gl.vertexAttribPointer(this.sa.p, 2, gl.FLOAT, false, 12, 0);
+    gl.enableVertexAttribArray(this.sa.g);
+    gl.vertexAttribPointer(this.sa.g, 1, gl.FLOAT, false, 12, 8);
+    gl.uniform2f(this.su.u_book, W, h);
+    gl.uniform3f(this.su.u_col, col[0], col[1], col[2]);
+    gl.uniform4f(this.su.u_rect, 0, 1, 0, 0);
+    gl.uniform1f(this.su.u_a, a);
+    gl.uniform4f(this.su.u_stops, stops[0], stops[1], stops[2], stops[3]);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.depthMask(true);
+    gl.enable(gl.DEPTH_TEST);
+  };
+
+  /* the rolled edge of the sheet: the crest of the roll lit above a hard,
+     narrow line where the paper leaves the page, and nothing else */
+  GL.prototype.crease = function (left, t) {
+    this.band(left, 0, 7, [0.22, 0.20, 0.18], 0.21, [1.0, 0.34, 0.05, 0.0]);
+    this.band(left, 5, 84, [1.0, 1.0, 1.0], 0.55, [0.95, 0.95, 0.62, 0.0]);
   };
 
   /* the same three shadow bands turn.js paints with gradients */
