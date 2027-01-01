@@ -95,11 +95,11 @@
     'void main(){',
     '  float u = (v_u - u_rect.x) / max(0.0001, u_rect.y);',
     '  if (u < 0.0 || u > 1.0) discard;',
-    '  float a = u < 0.25 ? mix(u_stops.x, u_stops.y, u / 0.25)',
-    '          : u < 0.5 ? mix(u_stops.y, u_stops.z, (u - 0.25) / 0.25)',
-    '          : u < 0.75 ? mix(u_stops.z, u_stops.w, (u - 0.5) / 0.25)',
-    '          : mix(u_stops.w, 0.0, (u - 0.75) / 0.25);',
-    '  gl_FragColor = vec4(u_col, a * u_a);',
+    '  float a = u < 0.3333 ? mix(u_stops.x, u_stops.y, u / 0.3333)',
+    '          : u < 0.6667 ? mix(u_stops.y, u_stops.z, (u - 0.3333) / 0.3333)',
+    '          : mix(u_stops.z, u_stops.w, (u - 0.6667) / 0.3333);',
+    '  float al = a * u_a;',
+    '  gl_FragColor = vec4(u_col * al, al);',   /* the canvas is premultiplied */
     '}'
   ].join('\n');
 
@@ -352,6 +352,18 @@
     var M = this.M, K = this.K, i, j, k;
     var arr = this.mesh, n = 0;
     var gx = [], gy = [], gz = [], gp = [];
+    var tX = -nY, tY = nX;                    /* along the fold line */
+    var s0 = Infinity, s1 = -Infinity;
+    var corn = [[0, 0], [pw, 0], [0, h], [pw, h]];
+    for (k = 0; k < 4; k++) {
+      var sk = (corn[k][0] - cx) * tX + (corn[k][1] - cy) * tY;
+      if (sk < s0) s0 = sk;
+      if (sk > s1) s1 = sk;
+    }
+    /* the fold line bows a few px toward the page, so the edge reads as a
+       tube of paper and not as a ruled line */
+    var BOW = 4.5 * Math.sin(Math.PI * Math.min(1, Math.max(0, t)));
+    var span = Math.max(1, s1 - s0);
     for (j = 0; j <= K; j++) {
       var yy = h * j / K;
       gx.push([]); gy.push([]); gz.push([]); gp.push([]);
@@ -364,6 +376,9 @@
         } else {
           phi = Math.min(dd / R, Math.PI);
           var off = 2 * dd - R * Math.sin(phi);
+          var sp = (xx - cx) * tX + (yy - cy) * tY;
+          var bw = Math.min(1, Math.max(0, 1 - dd / (2.2 * R)));
+          off -= BOW * Math.sin(Math.PI * Math.min(1, Math.max(0, (sp - s0) / span))) * bw;
           X = xx - off * nX; Y = yy - off * nY;
           Z = dd < wrap ? R * (1 - Math.cos(phi)) : 2 * R;
         }
@@ -382,14 +397,13 @@
         }
       }
     }
-    this._fold = { cx: cx, cy: cy, nX: nX, nY: nY };
+    this._fold = { cx: cx, cy: cy, nX: nX, nY: nY, dx: tX, dy: tY, s0: s0, s1: s1, bow: BOW };
     this._edgeX = pw;
     var tilt = (this.tilt || 0) * Math.sin(Math.PI * t);
 
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.disable(gl.DEPTH_TEST);
-    this.shadows(sheetLeft, 0, t);
 
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
@@ -428,32 +442,35 @@
       gl.uniform1f(this.u.u_hasTex, 0);
     }
     gl.drawArrays(gl.TRIANGLES, 0, n / 6);
+    this.shadows(sheetLeft, 0, t);
     this.crease(sheetLeft, t);
     void self;
   };
 
-  /* the line where the rolled edge leaves the page: a narrow dark line with
-     a hard start and a fast fade, painted in screen space so it stays two or
-     three pixels wide whatever the mesh is doing */
-  GL.prototype.band = function (left, off0, w, col, a, stops) {
-    var gl = this.gl, W = this.W, h = this.ph, pw = this.pw;
-    var F = this._fold;
+  /* a band that follows the bowed fold line. o0..o1 are offsets measured
+     from the crease in px, positive on the sheet side, negative on the page */
+  GL.prototype.strip = function (left, o0, o1, col, a, stops) {
+    var gl = this.gl, W = this.W, h = this.ph, F = this._fold;
     if (!F) return;
-    var big = (pw + h) * 3;
-    var dx = -F.nY, dy = F.nX;
-    var ox = F.cx + F.nX * off0, oy = F.cy + F.nY * off0;
-    var ax = left + ox + dx * big, ay = oy + dy * big;
-    var bx = left + ox - dx * big, by = oy - dy * big;
-    var ex = F.nX * w, ey = F.nY * w;
-    var v = [
-      [ax, ay, 0], [ax + ex, ay + ey, 1], [bx + ex, by + ey, 1],
-      [ax, ay, 0], [bx + ex, by + ey, 1], [bx, by, 0]
-    ];
-    var d = new Float32Array(18);
-    for (var i = 0; i < 6; i++) {
-      d[i * 3] = v[i][0] / W;
-      d[i * 3 + 1] = v[i][1] / h;
-      d[i * 3 + 2] = v[i][2];
+    var N = 24, pts = [], i;
+    var span = Math.max(1, F.s1 - F.s0);
+    for (i = 0; i <= N; i++) {
+      var sN = i / N, sv = F.s0 + span * sN;
+      var b = (F.bow || 0) * Math.sin(Math.PI * sN);
+      var lx = left + F.cx + F.dx * sv, ly = F.cy + F.dy * sv;
+      pts.push([lx + F.nX * (b - o0), ly + F.nY * (b - o0), 0]);
+      pts.push([lx + F.nX * (b - o1), ly + F.nY * (b - o1), 1]);
+    }
+    var tris = [];
+    for (i = 0; i < N; i++) {
+      var A = pts[i * 2], Bv = pts[i * 2 + 1], C = pts[i * 2 + 2], D = pts[i * 2 + 3];
+      tris.push(A, Bv, D, A, D, C);
+    }
+    var d = new Float32Array(tris.length * 3);
+    for (i = 0; i < tris.length; i++) {
+      d[i * 3] = tris[i][0] / W;
+      d[i * 3 + 1] = tris[i][1] / h;
+      d[i * 3 + 2] = tris[i][2];
     }
     gl.disable(gl.DEPTH_TEST);
     gl.depthMask(false);
@@ -469,53 +486,23 @@
     gl.uniform4f(this.su.u_rect, 0, 1, 0, 0);
     gl.uniform1f(this.su.u_a, a);
     gl.uniform4f(this.su.u_stops, stops[0], stops[1], stops[2], stops[3]);
-    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.drawArrays(gl.TRIANGLES, 0, tris.length);
     gl.depthMask(true);
     gl.enable(gl.DEPTH_TEST);
   };
 
-  /* the rolled edge of the sheet: the crest of the roll lit above a hard,
-     narrow line where the paper leaves the page, and nothing else */
+  /* the crest: the last few px of the sheet before the edge catch the light
+     and read as the top of the rolled paper. Nothing dark on the sheet. */
   GL.prototype.crease = function (left, t) {
-    this.band(left, 0, 7, [0.22, 0.20, 0.18], 0.21, [1.0, 0.34, 0.05, 0.0]);
-    this.band(left, 5, 84, [1.0, 1.0, 1.0], 0.55, [0.95, 0.95, 0.62, 0.0]);
+    this.strip(left, 0, 10, [1.0, 1.0, 1.0], 0.95, [0.95, 0.72, 0.34, 0.0]);
   };
 
-  /* the same three shadow bands turn.js paints with gradients */
+  /* the shadow the rolled edge casts on the page underneath: darkest right
+     at the edge, gone within 44 px, no hard line anywhere */
   GL.prototype.shadows = function (left, f, t) {
-    var gl = this.gl, W = this.W, h = this.ph, pw = this.pw;
-    var F = this._fold;
-    if (!F) return;
     var mid = Math.sin(Math.PI * Math.min(1, Math.max(0, t)));
-    var big = (pw + h) * 3;
-    var dx = -F.nY, dy = F.nX;
-    var reach = Math.max(60, pw * 0.34);
-    var ax = left + F.cx + dx * big, ay = F.cy + dy * big;
-    var bx = left + F.cx - dx * big, by = F.cy - dy * big;
-    var ex = F.nX * reach, ey = F.nY * reach;
-    var v = [
-      [ax, ay, 0], [ax + ex, ay + ey, 1], [bx + ex, by + ey, 1],
-      [ax, ay, 0], [bx + ex, by + ey, 1], [bx, by, 0]
-    ];
-    var d = new Float32Array(18);
-    for (var i = 0; i < 6; i++) {
-      d[i * 3] = v[i][0] / W;
-      d[i * 3 + 1] = v[i][1] / h;
-      d[i * 3 + 2] = v[i][2];
-    }
-    gl.useProgram(this.sprog);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.sbuf);
-    gl.bufferData(gl.ARRAY_BUFFER, d, gl.STREAM_DRAW);
-    gl.enableVertexAttribArray(this.sa.p);
-    gl.vertexAttribPointer(this.sa.p, 2, gl.FLOAT, false, 12, 0);
-    gl.enableVertexAttribArray(this.sa.g);
-    gl.vertexAttribPointer(this.sa.g, 1, gl.FLOAT, false, 12, 8);
-    gl.uniform2f(this.su.u_book, W, h);
-    gl.uniform3f(this.su.u_col, 0.078, 0.102, 0.078);
-    gl.uniform4f(this.su.u_rect, 0, 1, 0, 0);
-    gl.uniform1f(this.su.u_a, 0.30 * mid + 0.10);
-    gl.uniform4f(this.su.u_stops, 0.55, 0.26, 0.07, 0.0);
-    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    if (mid < 0.02) return;
+    this.strip(left, -44, 0, [0.06, 0.07, 0.06], 0.16 * mid, [0.0, 0.12, 0.45, 1.0]);
   };
 
   function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
