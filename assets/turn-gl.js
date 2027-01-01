@@ -67,46 +67,17 @@
     'uniform vec4 u_ib;',
     'const vec3 LIGHT = vec3(-0.6139, -0.7894, 0.0000);',  /* low light, from the top left */
     'void main(){',
-    /* only the part of the sheet that has turned is drawn: the part still
-       lying flat is the page itself, already on the book underneath */
-    '  if (v_dd <= 0.001) discard;',
-    /* the sheet is clipped to the page's inner rect: it can never paint over
-       the page's border, at the top, the bottom or the side */
-    '  if (v_sxy.x < u_ib.x || v_sxy.x > u_ib.z || v_sxy.y < u_ib.y || v_sxy.y > u_ib.w) discard;',
-    /* the sheet's own corner is rounded, the way paper is */
-    '  float qx = abs(v_sxy.x - u_corner.x), qy = abs(v_sxy.y - u_corner.y);',
-    '  if (qx < u_rc && qy < u_rc) {',
-    '    float ex = u_rc - qx, ey = u_rc - qy;',
-    '    if (ex * ex + ey * ey > u_rc * u_rc) discard;',
-    '  }',
-    /* the flap never reaches past the page: its free edge is the page edge */
-    /* the back of the sheet is the blank side of the stock: white, opaque,
-       and only the faintest ghost of the print on the other side */
-    '  vec3 col = u_paperA;',
-    '  if (u_hasTex > 0.5) {',
-    '    col = mix(col, texture2D(u_tex, v_uv).rgb, 0.0);',
-    '  }',
-    /* the crease is tight: the paper turns a quarter turn over ~45 px and
-       the last few px are the edge of the sheet itself, brighter than the
-       paper just behind it. a narrow fall and a bright lip, not a band. */
-    /* the paper turns a quarter turn over the crease, so the surface normal
-       swings from lying along the page (at the crease) to pointing straight
-       up (on the flat back). one fixed light, and the brightness is the
-       normal against it: a dark line in the crease, a lit roll, plain paper
-       beyond it. */
-    '  float phi = clamp(v_dd / max(1.0, u_R), 0.0, 1.5708);',
-    '  vec3 nrm = vec3(cos(phi) * u_rn.x, cos(phi) * u_rn.y, sin(phi));',
-    '  vec3 L = normalize(vec3(-0.28, -0.40, 0.87));',
-    '  float lit = max(dot(nrm, L), 0.0);',
-    '  float shade = 0.910 + 0.080 * clamp(v_face, 0.0, 1.0);',
-    '  shade += 0.028 * exp(-pow((v_dd - 3.0) / 2.2, 2.0));',
-    '  shade -= 0.075 * (1.0 - smoothstep(0.0, 1.8, v_dd));',
-    '  col *= shade;',
-    /* the sheet's edge is feathered by a pixel and a half, the way a cut
-       edge catches light: hard vector edges read as a polygon, not paper */
-    '  float al = smoothstep(0.0, 1.6, v_dd);',
-    '  al *= smoothstep(1.0, 0.992, v_face);',
-    '  gl_FragColor = vec4(col * al, al);',
+    /* the sheet is the back of the paper that has turned: white, and never
+       clipped — a folded sheet is bigger than the page it came from, so it
+       hangs over the page's edge instead of stopping at it */
+    '  if (v_dd < -0.5) discard;',
+    /* the back of the sheet is blank paper: white, opaque, with the faintest
+       shading — a hair darker where it meets the crease, then flat */
+    '  float d = max(v_dd, 0.0);',
+    '  float shade = 0.972 + 0.028 * smoothstep(0.0, 46.0, d);',
+    '  shade -= 0.030 * exp(-pow((d - 1.5) / 3.0, 2.0));',
+    '  vec3 col = u_paperA * shade;',
+    '  gl_FragColor = vec4(col, 1.0);',
     '}'
   ].join('\n');
 
@@ -174,7 +145,7 @@
     this.stage = el('tf-stage', 'position:absolute;left:0;top:0;');
     this.under = el('tf-under', 'position:absolute;left:0;top:0;');
     this.underImgs = [document.createElement('img'), document.createElement('img')];
-    this.underImgs.forEach(function (im) { im.style.cssText = 'position:absolute;top:0;display:block;object-fit:fill;border-radius:13px;'; });
+    this.underImgs.forEach(function (im) { im.style.cssText = 'position:absolute;top:0;display:block;object-fit:fill;'; });
     this.under.appendChild(this.underImgs[0]);
     this.under.appendChild(this.underImgs[1]);
     this.stage.appendChild(this.under);
@@ -326,29 +297,23 @@
     this._dir = dir; this._t = t;
     var sheetSrc, sheetLeft = 0;
     var fNX, fNY, cs;
-    if (this.fold) {
-      /* the crease follows the finger: its normal is the line the finger
-         travelled, and its offset starts at the point the finger grabbed,
-         so the grabbed point mirrors onto the finger itself */
-      fNX = this.fold.nx; fNY = this.fold.ny;
-      cs = this.fold.cs0 + (this.fold.csEnd - this.fold.cs0) * t;
-    } else {
-      /* a tap or a button turns the page the way the reference does on its
-         own: a corner peel sweeping across the book */
-      fNX = 0.5; fNY = 0.866;
-      var D = 0.5 * pw + fNY * h + 2;
-      cs = 0.5 * pw + (-0.5 * pw + D * Math.pow(t, this.easeExp || 1));
-    }
-    /* the crease of the peel sweeps the page from its near edge to its far
-       corner as the drag goes on, so the turned paper covers 0..100% of the
-       page. the page underneath is revealed on that same line. */
+    /* the fold runs on a fixed diagonal, the way the reference's does: the
+       crease always crosses the page from one edge to the other, so the paper
+       that has turned is always a region of the page, never a strip. only its
+       offset slides across the page as the drag goes on. */
+    fNX = dir > 0 ? 0.750 : -0.750;
+    fNY = dir > 0 ? -0.662 : 0.662;
+    /* the crease starts at the page's own edge, where the finger took hold of
+       it, and sweeps straight across to the far edge as the drag goes on, so
+       the paper that has turned grows in step with the finger from nothing. */
     var pcs = [[0, 0], [pw, 0], [0, h], [pw, h]], vMx = -1e9, vMn = 1e9, ci, cvv;
     for (ci = 0; ci < 4; ci++) {
       cvv = pcs[ci][0] * fNX + pcs[ci][1] * fNY;
       if (cvv > vMx) vMx = cvv;
       if (cvv < vMn) vMn = cvv;
     }
-    cs = vMx + (vMn - vMx - 30) * Math.min(1, t * 1.20);
+    var c0 = vMx;
+    cs = c0 + (vMn - c0) * t;
     var fcx = fNX * cs, fcy = fNY * cs;
     if (dir > 0) {
       var cur = this.visible(this.page), nxt = this.visible(this.step(1));
@@ -371,8 +336,8 @@
           var p4 = (ax + sgn * fNX * big).toFixed(1) + 'px ' + (ay + sgn * fNY * big).toFixed(1) + 'px';
           return 'polygon(' + p1 + ', ' + p2 + ', ' + p3 + ', ' + p4 + ')';
         };
-        this.underImgs[0].style.clipPath = poly(1);    /* this side: the page as it is */
-        this.underImgs[1].style.clipPath = poly(-1);   /* far side: the page underneath */
+        this.underImgs[0].style.clipPath = poly(-1);   /* this side: covered by the sheet */
+        this.underImgs[1].style.clipPath = poly(1);    /* far side: the page underneath */
         sheetSrc = this.srcOf(cur[0]); sheetLeft = 0;
         /* the sheet's back is blank paper, as in the reference */
         this._backTex = null;
@@ -404,18 +369,16 @@
     }
     this.ahead();
 
-    /* corner peel. the flap is the paper that has turned: it is hinged on a
-       curve that runs from one page edge to the other and sweeps across the
-       page as the drag goes on. its free edge is the page's own corner, so
-       the flap never leaves the page, and its covered area grows from
-       nothing to the whole page. */
-    var R = pw * 0.075;
+    /* the sheet is the paper that has turned: the part of the page on the
+       finger's side of a straight crease, folded flat over that crease. Its
+       back is white paper and it is never clipped: folded paper is bigger
+       than the page it came from, so it hangs over the page's edge. */
+    var R = 1;
     var M = this.M, K = this.K, i, j, k;
     var nX = fNX, nY = fNY, tX = -fNY, tY = fNX;
-    /* the sheet that turns lies inside the page's own border, the way the
-       reference's does: its free edge is a little inside the page edge */
-    var ins = Math.round(pw * 0.031);
-    var cc = [[ins, ins], [pw - ins, ins], [pw - ins, h - ins], [ins, h - ins]];
+    /* the sheet's own cut edge sits a little outside the page's border */
+    var ov = Math.max(6, Math.round(pw * 0.012));
+    var cc = [[-ov, -ov], [pw + ov, -ov], [pw + ov, h + ov], [-ov, h + ov]];
     var cu = [], cv2 = [], uMin = 1e9, uMax = -1e9, vMin = 1e9, vMax = -1e9, biC = 0;
     for (k = 0; k < 4; k++) {
       var uu0 = cc[k][0] * tX + cc[k][1] * tY, vv0 = cc[k][0] * nX + cc[k][1] * nY;
@@ -426,7 +389,7 @@
       if (vv0 > vMax) { vMax = vv0; biC = k; }
     }
     var usp = Math.max(1, uMax - uMin);
-    var bow = -0.09 * (vMax - vMin);
+    var bow = 0;
     var lo = [], hi = [];
     for (i = 0; i <= M; i++) {
       var uq = uMin + usp * (i / M), vl = 1e9, vh = -1e9;
@@ -440,33 +403,20 @@
       }
       lo.push(vl); hi.push(vh);
     }
-    /* where the crease actually crosses the page: the bow has to run over
-       that span, or the visible part of the arc comes out straight */
-    var iA = -1, iB = -1;
-    for (i = 0; i <= M; i++) {
-      if (cs <= hi[i] && cs >= lo[i]) { if (iA < 0) iA = i; iB = i; }
-    }
-    if (iA < 0 || iB - iA < 2) { iA = 0; iB = M; }
-    var iSpan = Math.max(1, iB - iA);
     var arr = this.mesh, n = 0;
     var gx = [], gy = [], gz = [], gp = [];
     for (i = 0; i <= M; i++) {
       var uuu = uMin + usp * (i / M);
-      var sv = Math.max(0, Math.min(1, (i - iA) / iSpan));
-      var sc = cs + bow * (1 - 4 * (sv - 0.5) * (sv - 0.5));
-      var v0 = Math.max(sc, lo[i]), v1 = Math.max(v0, hi[i]);
+      var v0 = Math.max(cs, lo[i]), v1 = Math.min(hi[i], vMx + ov);
+      if (v1 < v0) v1 = v0;
       gx.push([]); gy.push([]); gz.push([]); gp.push([]);
       for (j = 0; j <= K; j++) {
         var vv = v0 + (v1 - v0) * (j / K);
-        var dd = vv - sc;
-        var Z = 2 * R * Math.max(0, 1 - dd / (2.4 * R));
-        /* the lift dies out at the page edge, so the turned paper's free edge
-           stays on the page's own boundary instead of bulging past it */
-        var Xp = uuu * tX + vv * nX, Yp = uuu * tY + vv * nY;
-        var eD = Math.min(Math.min(Xp, pw - Xp), Math.min(Yp, h - Yp));
-        Z *= Math.max(0, Math.min(1, eD / 45));
-        gx[i].push(Xp); gy[i].push(Yp);
-        gz[i].push(Z); gp[i].push(dd);
+        var dd = vv - cs;                        /* paper distance from the crease */
+        var Xp = uuu * tX + vv * nX, Yp = uuu * tY + vv * nY;   /* where it lies on the page */
+        /* folded flat over the crease: the same paper, mirrored across it */
+        gx[i].push(Xp - 2 * dd * nX); gy[i].push(Yp - 2 * dd * nY);
+        gz[i].push(0); gp[i].push(dd);
       }
     }
     for (i = 0; i < M; i++) {
@@ -482,13 +432,10 @@
         }
       }
     }
-    gl.uniform2f(this.u.u_corner, cc[biC][0], cc[biC][1]);
-    gl.uniform4f(this.u.u_ib, ins - 1, ins - 1, pw - ins + 1, h - ins + 1);
-    gl.uniform1f(this.u.u_rc, 13);
     this._peel = { cs: cs, bow: bow, uMin: uMin, usp: usp, lo: lo, hi: hi,
                    tX: tX, tY: tY, nX: nX, nY: nY, R: R, M: M };
     this._edgeX = pw;
-    var tilt = (this.tilt || 0) * Math.sin(Math.PI * t);
+    var tilt = 0;
 
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -534,7 +481,7 @@
       gl.uniform1f(this.u.u_hasTex, 0);
     }
     gl.drawArrays(gl.TRIANGLES, 0, n / 6);
-    this.peelShadow(0.40 * Math.sin(Math.PI * Math.min(1, Math.max(0, t))));
+    this.peelShadow(0.13 * Math.sin(Math.PI * Math.min(1, Math.max(0, t))));
     void self;
   };
 
@@ -588,7 +535,8 @@
     gl.enable(gl.DEPTH_TEST);
   };
 
-  /* a soft band just outside the peel curve, on the page side */
+  /* a soft band on the page just past the crease: the sheet's edge throws a
+     short, faint shadow onto the page it has left. no line, no hard edge. */
   GL.prototype.peelShadow = function (a) {
     if (!this._peel || a < 0.01) return;
     var F = this._peel, gl = this.gl, W = this.W, h = this.ph, i;
@@ -598,8 +546,8 @@
       var u0 = F.uMin + F.usp * (i / N), u1 = F.uMin + F.usp * ((i + 1) / N);
       var s0 = F.cs + F.bow * Math.sin(Math.PI * (i / N));
       var s1 = F.cs + F.bow * Math.sin(Math.PI * ((i + 1) / N));
-      var a0 = Math.min(s0 - 2, F.hi[i0]), b0 = Math.max(s0 - 52, F.lo[i0]);
-      var a1 = Math.min(s1 - 2, F.hi[i1]), b1 = Math.max(s1 - 52, F.lo[i1]);
+      var a0 = Math.min(Math.max(s0 + 1.5, F.lo[i0]), F.hi[i0]), b0 = Math.min(Math.max(s0 + 15, F.lo[i0]), F.hi[i0]);
+      var a1 = Math.min(Math.max(s1 + 1.5, F.lo[i1]), F.hi[i1]), b1 = Math.min(Math.max(s1 + 15, F.lo[i1]), F.hi[i1]);
       if (a0 <= b0 || a1 <= b1) continue;
       var A = [u0 * F.tX + a0 * F.nX, u0 * F.tY + a0 * F.nY, 1];
       var B = [u0 * F.tX + b0 * F.nX, u0 * F.tY + b0 * F.nY, 0];

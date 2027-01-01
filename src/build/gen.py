@@ -97,7 +97,7 @@ body{{background:{CREAM};font-family:Baloo,sans-serif;-webkit-font-smoothing:ant
 .pv i{{font-style:normal;font-size:22px;font-weight:700;margin-left:1px;color:{GREEN}}}
 .nm{{flex:1;text-align:right;font-family:Baloo;font-weight:800;font-size:49px;color:#20342A;line-height:1.25;
   display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px}}
-.sub{{display:block;width:100%;font-family:Baloo;font-weight:500;font-size:27px;color:#6C8474;line-height:1.5;margin-top:4px}}
+.sub{{display:block;width:100%;font-family:Baloo;font-weight:500;font-size:27px;color:#6C8474;line-height:1.5;margin-top:4px;direction:rtl;unicode-bidi:isolate}}
 .new{{font-family:Inter;font-weight:700;font-size:17px;letter-spacing:.5px;color:#fff;background:{RED};
   border-radius:12px 12px 12px 3px;padding:4px 9px 3px;line-height:1}}
 
@@ -154,10 +154,10 @@ def rules():
 meals = [
  {"n":"وجبات استربس","s":"رز بسمتي + ثومه + فرايز","p":["150","250","330"],"h":["3 قطع","6 قطع","9 قطع"]},
  {"n":"وجبات ناشفيل","s":"فرايز + كلو سلو","p":["170","270","350"],"h":["3 قطع","6 قطع","9 قطع"],"new":True},
- {"n":"تشيكن وينجز","s":"6 اجنحة + ماك + مشروب","p":"190"},
- {"n":"طاسة ناشفيل تشيكن","s":"قطع استربس ناشفيل وميكس جبن + 2 عيش بلدي","p":["80","160"],"h":["وسط","كبير"],"new":True},
- {"n":"طاسة سجق","s":"سجق بالفلفل الوان و بصل وميكس جبن + 2 عيش بلدي","p":["80","150"],"h":["وسط","كبير"],"new":True},
- {"n":"طاسة بسطرمه","s":"كريمي بسطرمه وميكس جبن + 2 عيش بلدي","p":["90","160"],"h":["وسط","كبير"],"new":True},
+ {"n":"تشيكن وينجز","s":"6 أجنحة + ماك + مشروب","p":"190"},
+ {"n":"طاسة ناشفيل تشيكن","s":"قطع استربس ناشفيل وميكس جبن + 2 عيش","p":["80","160"],"h":["وسط","كبير"],"new":True},
+ {"n":"طاسة سجق","s":"سجق بالفلفل الوان و بصل وميكس جبن + 2 عيش","p":["80","150"],"h":["وسط","كبير"],"new":True},
+ {"n":"طاسة بسطرمه","s":"كيري بسطرمه وميكس جبن + 2 عيش","p":["90","160"],"h":["وسط","كبير"],"new":True},
 ]
 sandwich = [
  {"n":"فاير زون","s":"فراخ ناشفيل + كول سلو + خس + فلفل هاليبينو / صوص فاير + شيدر + بطاطس","p":"160","new":True},
@@ -169,7 +169,7 @@ pasta = [
  {"n":"ماك اند تشيز","s":"مكرونة + صوص شيدر","p":"75"},
  {"n":"تشيزي زون","s":"ماك اند تشيز + بطاطس + فراخ استربس + صوص","p":"150"},
  {"n":"الفريدو","s":"مكرونة بنا + ثوم + بصل + مشروم / وايت صوص + فراخ جريل","p":"130"},
- {"n":"بوتلد زون","s":"مكرونة فيتوتشيني + فراخ بتوابل الكاجن / وايت صوص + فلفل احمر","p":"160"},
+ {"n":"بوتلا زون","s":"مكرونة فيتوتشيني + فراخ بتوابل الكاجن / وايت صوص + فلفل احمر","p":"160"},
  {"n":"ماك سجق","s":"ماك اند تشيز + سجق + فلفل الوان","p":"120","new":True},
 ]
 dessert = [ {"n":"طاجن بطاطا","p":"35","new":True} ]

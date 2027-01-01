@@ -370,14 +370,14 @@
     var len = Math.sqrt(dx * dx + dy * dy);
     var t = 0;
     if (len >= 0.5) {
-      var nx = dx / len, ny = dy / len;
+      /* the crease's direction is fixed (it always crosses the page from edge
+         to edge); the drag only slides it. one page-width of horizontal drag
+         turns the page, so the paper that has turned grows with the finger. */
+      var nx = -dx / len, ny = -dy / len;
       var cs0 = s.gx * nx + s.gy * ny;
-      var w = this.pw, h = this.ph;
-      var csEnd = Math.max(0, w * nx, h * ny, w * nx + h * ny) + 4;
-      var csF = fx * nx + fy * ny;   /* the crease rides under the finger */
-      var span = csEnd - cs0;
-      t = span > 1 ? clamp((csF - cs0) / span, 0, 1) : 0;
-      if (this.setFold) this.setFold(nx, ny, cs0, csEnd);
+      var w = this.pw;
+      t = clamp(Math.abs(dx) / Math.max(1, w), 0, 1);
+      if (this.setFold) this.setFold(nx, ny, cs0, cs0 - w);
     }
     return t;
   };

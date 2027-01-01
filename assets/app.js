@@ -69,11 +69,11 @@
   /* ---- section rail: the book's printed section headers, in print order ---- */
   var SECTIONS = [
     { ar: 'وجبات', en: 'Meals', p: 1 },
-    { ar: 'ساندوتش', en: 'Sandwich', p: 5 },
-    { ar: 'مكرونة', en: 'Pasta', p: 9 },
-    { ar: 'راب', en: 'Wraps', p: 10 },
-    { ar: 'كومبير', en: 'Kumpir', p: 13 },
-    { ar: 'بطاطس', en: 'Fries', p: 17 },
+    { ar: 'ساندوتش', en: 'Sandwich', p: 3 },
+    { ar: 'مكرونة', en: 'Pasta', p: 7 },
+    { ar: 'راب', en: 'Wraps', p: 9 },
+    { ar: 'كومبير', en: 'Kumpir', p: 12 },
+    { ar: 'بطاطس', en: 'Fries', p: 16 },
     { ar: 'اضافات', en: 'Extras', p: 19 }
   ];
   var rail = document.getElementById('rail'), railBody = document.getElementById('railBody');
