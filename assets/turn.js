@@ -374,15 +374,6 @@
          to edge); the drag only slides it. one page-width of horizontal drag
          turns the page, so the paper that has turned grows with the finger. */
       var nx = -dx / len, ny = -dy / len;
-      /* measured off the reference's own frames: its crease is never square
-         to the finger's travel, it leans about 4 degrees (dx/dy -0.065, the
-         top end ~26px right of the bottom over 405px of page). tilt the
-         crease normal by that much so a straight swipe still folds the way
-         the reference folds. */
-      var th = dx < 0 ? 0.065 : -0.065;
-      var ct = Math.cos(th), st = Math.sin(th);
-      var nx2 = nx * ct - ny * st, ny2 = nx * st + ny * ct;
-      nx = nx2; ny = ny2;
       var cs0 = s.gx * nx + s.gy * ny;
       var w = this.pw;
       /* the crease is the perpendicular bisector of the grab and the finger:
