@@ -65,6 +65,7 @@
     'uniform vec2 u_corner;',
     'uniform float u_rc;',
     'uniform vec4 u_ib;',
+    'uniform float u_dmax;',
     'const vec3 LIGHT = vec3(-0.6139, -0.7894, 0.0000);',  /* low light, from the top left */
     'void main(){',
     /* the sheet is the back of the paper that has turned: white, and never
@@ -74,8 +75,12 @@
     /* the back of the sheet is blank paper: white, opaque, with the faintest
        shading — a hair darker where it meets the crease, then flat */
     '  float d = max(v_dd, 0.0);',
-    '  float shade = 0.972 + 0.028 * smoothstep(0.0, 46.0, d);',
-    '  shade -= 0.030 * exp(-pow((d - 1.5) / 3.0, 2.0));',
+    '  float fr = clamp(d / max(u_dmax, 1.0), 0.0, 1.0);',
+    /* darkest right at the crease, easing off toward the free edge, with the
+       rolled lip catching a little more shadow again */
+    '  float shade = 0.905 + 0.095 * smoothstep(0.0, 0.55, fr);',
+    '  shade -= 0.045 * exp(-pow((d - 2.0) / 4.0, 2.0));',
+    '  shade -= 0.055 * smoothstep(0.88, 1.0, fr);',
     '  vec3 col = u_paperA * shade;',
     /* the back of the paper still carries the faintest ghost of what is
        printed on its face, the way the reference's does */
@@ -170,7 +175,7 @@
       face: this.gl.getAttribLocation(this.prog, 'a_face')
     };
     this.u = {};
-    ['u_book', 'u_left', 'u_rot', 'u_D', 'u_size', 'u_pad', 'u_tex', 'u_hasTex', 'u_paperA', 'u_R', 'u_RW', 'u_rn', 'u_corner', 'u_rc', 'u_ib'].forEach(function (n) { this.u[n] = this.gl.getUniformLocation(this.prog, n); }, this);
+    ['u_book', 'u_left', 'u_rot', 'u_D', 'u_size', 'u_pad', 'u_tex', 'u_hasTex', 'u_paperA', 'u_R', 'u_RW', 'u_rn', 'u_corner', 'u_rc', 'u_ib', 'u_dmax'].forEach(function (n) { this.u[n] = this.gl.getUniformLocation(this.prog, n); }, this);
     this.sa = { p: this.gl.getAttribLocation(this.sprog, 'a_p'), g: this.gl.getAttribLocation(this.sprog, 'a_g') };
     this.su = {};
     ['u_book', 'u_rect', 'u_a', 'u_col', 'u_stops'].forEach(function (n) { this.su[n] = this.gl.getUniformLocation(this.sprog, n); }, this);
@@ -424,7 +429,13 @@
         var mx = Xp - 2 * dd * nX, my = Yp - 2 * dd * nY;
         gx[i].push(mx); gy[i].push(my);
         var fr = dd / Math.max(1, vMax - cs);
-        gz[i].push(26 * Math.pow(fr, 2.4)); gp[i].push(dd);
+        /* the free edge is a rolled lip, not a cut line: the last stretch of
+           paper bends back on itself and lifts off the page */
+        var roll = Math.max(0, (fr - 0.82) / 0.18);
+        var lip = Math.sin(Math.min(1, roll) * Math.PI * 0.5);
+        var bx2 = mx + lip * 14 * nX, by2 = my + lip * 14 * nY;
+        gx[i].push(bx2); gy[i].push(by2);
+        gz[i].push(24 * Math.pow(fr, 2.2) + 40 * lip * lip); gp[i].push(dd);
       }
     }
     for (i = 0; i < M; i++) {
@@ -475,6 +486,7 @@
     gl.uniform1f(this.u.u_R, R);
     gl.uniform2f(this.u.u_rn, -nX, -nY);
     gl.uniform1f(this.u.u_RW, pw * 0.085);
+    gl.uniform1f(this.u.u_dmax, Math.max(1, vMax - cs));
     /* the roll faces the turned paper */
     gl.uniform2f(this.u.u_rn, -nX, -nY);
     void R;
