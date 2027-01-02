@@ -376,8 +376,12 @@
       var nx = -dx / len, ny = -dy / len;
       var cs0 = s.gx * nx + s.gy * ny;
       var w = this.pw;
+      /* the crease is the perpendicular bisector of the grab and the finger:
+         it starts on the grabbed edge, follows the finger, and the paper that
+         has turned is exactly as wide as the drag */
+      var cs = cs0 - len / 2;
       t = clamp(Math.abs(dx) / Math.max(1, w), 0, 1);
-      if (this.setFold) this.setFold(nx, ny, cs0, cs0 - w);
+      if (this.setFold) this.setFold(nx, ny, cs, cs);
     }
     return t;
   };

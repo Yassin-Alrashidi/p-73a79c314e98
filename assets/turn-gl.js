@@ -77,6 +77,9 @@
     '  float shade = 0.972 + 0.028 * smoothstep(0.0, 46.0, d);',
     '  shade -= 0.030 * exp(-pow((d - 1.5) / 3.0, 2.0));',
     '  vec3 col = u_paperA * shade;',
+    /* the back of the paper still carries the faintest ghost of what is
+       printed on its face, the way the reference's does */
+    '  if (u_hasTex > 0.5) { vec3 gh = texture2D(u_tex, v_uv).rgb; col = mix(col, col * gh, 0.13); }',
     '  gl_FragColor = vec4(col, 1.0);',
     '}'
   ].join('\n');
@@ -301,8 +304,10 @@
        crease always crosses the page from one edge to the other, so the paper
        that has turned is always a region of the page, never a strip. only its
        offset slides across the page as the drag goes on. */
-    fNX = dir > 0 ? 0.750 : -0.750;
-    fNY = dir > 0 ? -0.662 : 0.662;
+    var FD = this.fold;
+    var useF = !!(FD && isFinite(FD.nx) && isFinite(FD.cs0));
+    if (useF) { fNX = FD.nx; fNY = FD.ny; }
+    else { fNX = dir > 0 ? -1 : 1; fNY = 0; }
     /* the crease starts at the page's own edge, where the finger took hold of
        it, and sweeps straight across to the far edge as the drag goes on, so
        the paper that has turned grows in step with the finger from nothing. */
@@ -312,8 +317,7 @@
       if (cvv > vMx) vMx = cvv;
       if (cvv < vMn) vMn = cvv;
     }
-    var c0 = vMn;
-    cs = c0 + (vMx - c0) * t;
+    cs = useF ? FD.cs0 : (vMn + (vMx - vMn) * t);
     var fcx = fNX * cs, fcy = fNY * cs;
     if (dir > 0) {
       var cur = this.visible(this.page), nxt = this.visible(this.step(1));
@@ -336,8 +340,8 @@
           var p4 = (ax + sgn * fNX * big).toFixed(1) + 'px ' + (ay + sgn * fNY * big).toFixed(1) + 'px';
           return 'polygon(' + p1 + ', ' + p2 + ', ' + p3 + ', ' + p4 + ')';
         };
-        this.underImgs[0].style.clipPath = poly(1);    /* this side: the page as it is */
-        this.underImgs[1].style.clipPath = poly(-1);   /* far side: under the sheet */
+        this.underImgs[0].style.clipPath = poly(-1);   /* the page being turned, left of the crease */
+        this.underImgs[1].style.clipPath = poly(1);    /* the page under it, already showing right of the crease */
         sheetSrc = this.srcOf(cur[0]); sheetLeft = 0;
         /* the sheet's back is blank paper, as in the reference */
         this._backTex = null;
@@ -407,17 +411,20 @@
     var gx = [], gy = [], gz = [], gp = [];
     for (i = 0; i <= M; i++) {
       var uuu = uMin + usp * (i / M);
-      var v0 = Math.max(vMn - ov, lo[i]), v1 = Math.min(cs, hi[i]);
+      var v0 = Math.max(cs, lo[i]), v1 = Math.min(vMax + ov, hi[i]);
       if (v1 < v0) v1 = v0;
       gx.push([]); gy.push([]); gz.push([]); gp.push([]);
       for (j = 0; j <= K; j++) {
         var vv = v0 + (v1 - v0) * (j / K);
-        var dd = cs - vv;                        /* paper distance from the crease */
+        var dd = vv - cs;                        /* paper distance from the crease */
         var Xp = uuu * tX + vv * nX, Yp = uuu * tY + vv * nY;
-        /* the sheet fills its whole side of the crease, out to and past the
-           page's own edge: no free edge anywhere inside the page */
-        gx[i].push(Xp); gy[i].push(Yp);
-        gz[i].push(0); gp[i].push(dd);
+        /* the sheet is the paper that has turned, folded back over the crease:
+           its material stays on the page, its place is the mirror image, so it
+           lies on top of the page and its free edge lands under the finger */
+        var mx = Xp - 2 * dd * nX, my = Yp - 2 * dd * nY;
+        gx[i].push(mx); gy[i].push(my);
+        var fr = dd / Math.max(1, vMax - cs);
+        gz[i].push(26 * Math.pow(fr, 2.4)); gp[i].push(dd);
       }
     }
     for (i = 0; i < M; i++) {
