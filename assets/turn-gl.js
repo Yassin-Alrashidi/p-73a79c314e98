@@ -339,7 +339,7 @@
       var f0 = (typeof FD.t0 === 'number') ? FD.t0 : 0;
       cs = (t > f0 + 1e-4 && f0 < 0.999) ? (FD.cs0 + (vMn - FD.cs0) * ((t - f0) / (1 - f0))) : FD.cs0;
       var th0 = (typeof FD.th === 'number') ? FD.th : Math.PI;
-      FD.th = Math.max(th0, Math.PI * (0.62 + 0.38 * Math.min(1, t / 0.85)));
+      FD.th = Math.max(th0, Math.PI * (0.73 + 0.27 * Math.min(1, t / 0.85)));
     } else {
       cs = vMn + (vMx - vMn) * t;
     }
