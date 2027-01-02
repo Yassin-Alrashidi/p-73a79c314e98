@@ -379,7 +379,9 @@
       /* the crease is the perpendicular bisector of the grab and the finger:
          it starts on the grabbed edge, follows the finger, and the paper that
          has turned is exactly as wide as the drag */
-      var cs = cs0 - len / 2;
+      /* the crease sits where the finger is, not half way to it: measured on
+         the reference, the crease is on the finger from the first frame */
+      var cs = cs0 - len;
       t = clamp(Math.abs(dx) / Math.max(1, w), 0, 1);
       /* the sheet has to stand up before it can lie down: at the start of the
          drag the turned paper is nearly edge-on, which is the thin strip the
