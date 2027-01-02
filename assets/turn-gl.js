@@ -408,7 +408,7 @@
     /* the sheet's own cut edge sits a little outside the page's border */
     /* the turned paper is bigger than the page it came from: once the drag is
        near its end it hangs out past the page's edge, as in the reference */
-    var ov = Math.max(10, Math.round(pw * 0.09));
+    var ov = Math.max(4, Math.round(pw * 0.10 * Math.min(1, Math.max(0, (t - 0.45) * 1.8))));
     var cc = [[-ov, -ov], [pw + ov, -ov], [pw + ov, h + ov], [-ov, h + ov]];
     var cu = [], cv2 = [], uMin = 1e9, uMax = -1e9, vMin = 1e9, vMax = -1e9, biC = 0;
     for (k = 0; k < 4; k++) {
