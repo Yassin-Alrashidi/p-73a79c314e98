@@ -94,7 +94,7 @@
     '  vec3 col = u_paperA * shade;',
     /* the back of the paper still carries the faintest ghost of what is
        printed on its face, the way the reference's does */
-    '  if (u_hasTex > 0.5) { vec3 gh = texture2D(u_tex, v_uv).rgb; col = mix(col, col * gh, 0.13); }',
+    '  if (u_hasTex > 0.5) { vec3 gh = texture2D(u_tex, v_uv).rgb; col = mix(col, col * gh, 0.05); }',
     '  gl_FragColor = vec4(col, 1.0);',
     '}'
   ].join('\n');
@@ -339,7 +339,7 @@
       var f0 = (typeof FD.t0 === 'number') ? FD.t0 : 0;
       cs = (t > f0 + 1e-4 && f0 < 0.999) ? (FD.cs0 + (vMn - FD.cs0) * ((t - f0) / (1 - f0))) : FD.cs0;
       var th0 = (typeof FD.th === 'number') ? FD.th : Math.PI;
-      FD.th = Math.max(th0, Math.PI * (0.5 + 0.5 * Math.min(1, t / 0.85)));
+      FD.th = Math.max(th0, Math.PI * (0.62 + 0.38 * Math.min(1, t / 0.85)));
     } else {
       cs = vMn + (vMx - vMn) * t;
     }
@@ -406,7 +406,9 @@
     var M = this.M, K = this.K, i, j, k;
     var nX = fNX, nY = fNY, tX = -fNY, tY = fNX;
     /* the sheet's own cut edge sits a little outside the page's border */
-    var ov = Math.max(6, Math.round(pw * 0.012));
+    /* the turned paper is bigger than the page it came from: once the drag is
+       near its end it hangs out past the page's edge, as in the reference */
+    var ov = Math.max(10, Math.round(pw * 0.09));
     var cc = [[-ov, -ov], [pw + ov, -ov], [pw + ov, h + ov], [-ov, h + ov]];
     var cu = [], cv2 = [], uMin = 1e9, uMax = -1e9, vMin = 1e9, vMax = -1e9, biC = 0;
     for (k = 0; k < 4; k++) {
@@ -462,9 +464,9 @@
            paper bends back on itself and lifts off the page */
         var roll = Math.max(0, (fr - 0.82) / 0.18);
         var lip = Math.sin(Math.min(1, roll) * Math.PI * 0.5);
-        var bx2 = mx + lip * 14 * nX, by2 = my + lip * 14 * nY;
+        var bx2 = mx + lip * 21 * nX, by2 = my + lip * 21 * nY;
         gx[i].push(bx2); gy[i].push(by2);
-        qx[i].push(Xp + lip * 14 * nX); qy[i].push(Yp + lip * 14 * nY);
+        qx[i].push(Xp + lip * 21 * nX); qy[i].push(Yp + lip * 21 * nY);
         gz[i].push(mz + (24 * Math.pow(fr, 2.2) + 40 * lip * lip) * Math.max(0.15, Math.abs(sth)));
         gp[i].push(dd);
       }
@@ -533,7 +535,7 @@
       gl.uniform1f(this.u.u_hasTex, 0);
     }
     gl.drawArrays(gl.TRIANGLES, 0, n / 6);
-    this.peelShadow(0.13 * Math.sin(Math.PI * Math.min(1, Math.max(0, t))));
+    this.peelShadow(0.21 * Math.sin(Math.PI * Math.min(1, Math.max(0, t))));
     void self;
   };
 

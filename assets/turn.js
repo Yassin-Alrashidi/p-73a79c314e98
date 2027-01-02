@@ -387,7 +387,7 @@
          drag the turned paper is nearly edge-on, which is the thin strip the
          reference shows, widening as it goes over and closing again as it
          comes down flat */
-      var th = Math.PI * (0.5 + 0.5 * clamp(t / 0.85, 0, 1));
+      var th = Math.PI * (0.62 + 0.38 * clamp(t / 0.85, 0, 1));
       if (this.setFold) this.setFold(nx, ny, cs, cs, th, t);
     }
     return t;
