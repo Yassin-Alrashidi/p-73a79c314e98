@@ -494,7 +494,7 @@
     /* the sheet's own cut edge sits a little outside the page's border */
     /* the turned paper is bigger than the page it came from: once the drag is
        near its end it hangs out past the page's edge, as in the reference */
-    var ov = Math.max(4, Math.round(pw * 0.10 * Math.min(1, Math.max(0, (t - 0.45) * 1.8))));
+    var ov = 4;
     var cc = [[-ov, -ov], [pw + ov, -ov], [pw + ov, h + ov], [-ov, h + ov]];
     var cu = [], cv2 = [], uMin = 1e9, uMax = -1e9, vMin = 1e9, vMax = -1e9, biC = 0;
     for (k = 0; k < 4; k++) {
@@ -554,9 +554,12 @@
            paper bends back on itself and lifts off the page */
         var roll = Math.max(0, (fr - 0.82) / 0.18);
         var lip = Math.sin(Math.min(1, roll) * Math.PI * 0.5);
-        var bx2 = mx + lip * 21 * nX, by2 = my + lip * 21 * nY;
+        /* the curl must not push past the sheet's own outer edge, or its tip
+           shows as a detached tab hanging below the page */
+        var lipD = Math.min(lip * 14, Math.max(0, (vMax + ov) - vv));
+        var bx2 = mx + lipD * nX, by2 = my + lipD * nY;
         gx[i].push(bx2); gy[i].push(by2);
-        qx[i].push(Xp + lip * 21 * nX); qy[i].push(Yp + lip * 21 * nY);
+        qx[i].push(Xp + lipD * nX); qy[i].push(Yp + lipD * nY);
         gz[i].push(mz + (24 * Math.pow(fr, 2.2) + 40 * lip * lip) * Math.max(0.15, Math.abs(sth)));
         gp[i].push(dd);
       }
