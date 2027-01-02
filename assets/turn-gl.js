@@ -99,6 +99,39 @@
     '}'
   ].join('\n');
 
+  /* the two pages that lie under the sheet, drawn by the same GL pass so the
+     page can never vanish while a finger is dragging: one quad per page, the
+     half of it on the wrong side of the crease is thrown away */
+  var UVERT = [
+    'attribute vec2 a_p;',
+    'uniform vec2 u_book;',
+    'uniform vec2 u_pad;',
+    'uniform vec2 u_size;',
+    'uniform float u_left;',
+    'uniform vec2 u_n;',
+    'uniform float u_cs;',
+    'varying vec2 v_uv;',
+    'varying float v_np;',
+    'void main(){',
+    '  v_uv = vec2((a_p.x - u_left) / u_size.x, a_p.y / u_size.y);',
+    '  v_np = dot(a_p, u_n) - u_cs;',
+    '  float px = a_p.x + u_pad.x, py = a_p.y + u_pad.y;',
+    '  gl_Position = vec4(px / u_book.x * 2.0 - 1.0, 1.0 - py / u_book.y * 2.0, 0.95, 1.0);',
+    '}'
+  ].join('\n');
+
+  var UFRAG = [
+    'precision mediump float;',
+    'uniform sampler2D u_tex;',
+    'uniform float u_side;',
+    'varying vec2 v_uv;',
+    'varying float v_np;',
+    'void main(){',
+    '  if (u_side > 0.0) { if (v_np < 0.0) discard; } else { if (v_np > 0.0) discard; }',
+    '  gl_FragColor = vec4(texture2D(u_tex, v_uv).rgb, 1.0);',
+    '}'
+  ].join('\n');
+
   var SVERT = [
     'attribute vec2 a_p;',
     'attribute float a_g;',
@@ -177,6 +210,11 @@
     if (!this.gl) throw new Error('no webgl');
     this.prog = compile(this.gl, VERT, FRAG);
     this.sprog = compile(this.gl, SVERT, SFRAG);
+    this.uprog = compile(this.gl, UVERT, UFRAG);
+    this.ua = { p: this.gl.getAttribLocation(this.uprog, 'a_p') };
+    this.uu = {};
+    ['u_book', 'u_pad', 'u_size', 'u_left', 'u_n', 'u_cs', 'u_tex', 'u_side'].forEach(function (n) { this.uu[n] = this.gl.getUniformLocation(this.uprog, n); }, this);
+    this.ubuf = this.gl.createBuffer();
     this.a = {
       pos: this.gl.getAttribLocation(this.prog, 'a_pos'),
       xy: this.gl.getAttribLocation(this.prog, 'a_xy'),
@@ -276,6 +314,51 @@
     for (i = p - 1; i <= p + 2; i++) {
       if (i >= 0 && i < (this.imgs || []).length) this.texture(this.srcOf(i));
     }
+  };
+
+  /* the pages under the sheet, drawn on the canvas: the half of the page on
+     the sheet's side of the crease is thrown away, so what shows through is
+     the page being turned on one side and the page underneath on the other,
+     exactly as the reference does from its first frame */
+  GL.prototype.drawUnder = function (nx, ny, cs, dir) {
+    if (this.spread) return false;
+    var gl = this.gl, pw = this.pw, h = this.ph, cur = this.visible(this.page);
+    var srcL, srcR;
+    if (dir > 0) {
+      var nxt = this.visible(this.step(1));
+      srcL = this.srcOf(cur[0]); srcR = this.srcOf(nxt[0]);
+    } else {
+      var prv = this.visible(this.step(-1));
+      srcL = this.srcOf(prv[0]); srcR = this.srcOf(cur[0]);
+    }
+    var tL = this.texture(srcL), tR = this.texture(srcR);
+    if (!tL || !tR) return false;      /* still uploading: the DOM layers stay in charge */
+    var quad = new Float32Array([0, 0, pw, 0, pw, h, 0, 0, pw, h, 0, h]);
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(false);
+    gl.useProgram(this.uprog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.ubuf);
+    gl.bufferData(gl.ARRAY_BUFFER, quad, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(this.ua.p);
+    gl.vertexAttribPointer(this.ua.p, 2, gl.FLOAT, false, 8, 0);
+    gl.uniform2f(this.uu.u_book, this.W + this.pad * 2, h + this.pad * 2);
+    gl.uniform2f(this.uu.u_pad, this.pad, this.pad);
+    gl.uniform2f(this.uu.u_size, pw, h);
+    gl.uniform1f(this.uu.u_left, 0);
+    gl.uniform2f(this.uu.u_n, nx, ny);
+    gl.uniform1f(this.uu.u_cs, cs);
+    gl.uniform1i(this.uu.u_tex, 0);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tL);
+    gl.uniform1f(this.uu.u_side, -1);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.bindTexture(gl.TEXTURE_2D, tR);
+    gl.uniform1f(this.uu.u_side, 1);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    /* the canvas has them now: the DOM copies would only fight it */
+    this.underImgs[0].style.display = 'none';
+    this.underImgs[1].style.display = 'none';
+    return true;
   };
 
   GL.prototype.setSrc = function (im, src, left) {
@@ -391,6 +474,9 @@
       }
     }
 
+    /* the pages under the sheet, drawn here instead of clipped in the DOM:
+       a clip-path that fails on one phone leaves the page blank for the whole
+       turn, which is exactly what the reference viewer never does */
     if (this._bg !== sheetSrc) {
       this._bg = sheetSrc;
       this._tex = this.texCache[sheetSrc] || null;
@@ -435,7 +521,7 @@
       lo.push(vl); hi.push(vh);
     }
     var arr = this.mesh, n = 0;
-    var gx = [], gy = [], gz = [], gp = [], qx = [], qy = [];
+    var gx = [], gy = [], gz = [], gp = [], qx = [], qy = [], wcolA = [];
     /* the fold angle: 0 leaves the paper flat on the page, PI folds it right
        over. In between the paper stands up off the page and, seen from the
        front, shrinks to the thin strip the reference shows while the sheet is
@@ -447,6 +533,10 @@
       var uuu = uMin + usp * (i / M);
       var v0 = Math.max(cs, lo[i]), v1 = Math.min(vMax + ov, hi[i]);
       if (v1 < v0) v1 = v0;
+      /* a column with no width is a sliver: the lip pushes its two edges apart
+         and the rasteriser draws the needle you see coming off the sheet */
+      var wcol = (v1 - v0) > 0.75;
+      wcolA[i] = wcol;
       gx.push([]); gy.push([]); gz.push([]); gp.push([]); qx.push([]); qy.push([]);
       for (j = 0; j <= K; j++) {
         var vv = v0 + (v1 - v0) * (j / K);
@@ -456,7 +546,7 @@
            at th = PI it lies mirrored on top of the page, its free edge under
            the finger; at th = PI/2 it stands straight up out of the page. */
         var mx = Xp + dd * (cth - 1) * nX, my = Yp + dd * (cth - 1) * nY;
-        var mz = dd * sth;
+        var mz = dd * sth * 0.62;
         qx[i].push(Xp); qy[i].push(Yp);           /* where the paper sits on the page */
         gx[i].push(mx); gy[i].push(my);
         var fr = dd / Math.max(1, vMax - cs);
@@ -472,6 +562,7 @@
       }
     }
     for (i = 0; i < M; i++) {
+      if (!(wcolA[i] && wcolA[i + 1])) continue;
       for (j = 0; j < K; j++) {
         var quad = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]];
         for (k = 0; k < 6; k++) {
@@ -491,6 +582,7 @@
 
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    this.drawUnder(fNX, fNY, cs, dir);
     gl.disable(gl.DEPTH_TEST);
 
     gl.enable(gl.DEPTH_TEST);
@@ -513,7 +605,7 @@
     gl.uniform2f(this.u.u_pad, this.pad, this.pad);
     gl.uniform1f(this.u.u_left, sheetLeft);
     gl.uniform1f(this.u.u_rot, tilt);
-    gl.uniform1f(this.u.u_D, 900);
+    gl.uniform1f(this.u.u_D, 1500);
     gl.uniform2f(this.u.u_size, pw, h);
     gl.uniform3f(this.u.u_paperA, 0.986, 0.986, 0.982);
     gl.uniform1f(this.u.u_R, R);

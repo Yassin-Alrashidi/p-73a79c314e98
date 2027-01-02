@@ -224,7 +224,7 @@
       usePortrait: window.innerWidth / window.innerHeight <= 1.05,
       drawShadow: true,
       maxShadowOpacity: 0.45,
-      flippingTime: (parseInt((location.search.match(/ft=(\d+)/) || [])[1], 10) || 650),
+      flippingTime: (parseInt((location.search.match(/ft=(\d+)/) || [])[1], 10) || 1000),
       swipeDistance: 20,
       mobileScrollSupport: true,
       showPageCorners: false,

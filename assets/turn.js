@@ -446,7 +446,7 @@
       var go = t > 0.3 || fast;
       window.__lastRelease = { t: +t.toFixed(3), speed: +speed.toFixed(2), dt: dt, dir: s.dir, go: go, hard: hard, moved: s.moved, samples: s.hist.length };
       var base = self.flippingTime;
-      self.flippingTime = base * Math.max(0.35, 1 - t * 0.5);
+      self.flippingTime = base * Math.max(0.8, 1 - t * 0.2);
       var second = hard && self.step(s.dir) !== self.page ? function () {
         self.flippingTime = base;
         if (s.dir > 0) self.flipNext(); else self.flipPrev();
