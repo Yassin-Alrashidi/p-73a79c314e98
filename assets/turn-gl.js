@@ -66,12 +66,22 @@
     'uniform float u_rc;',
     'uniform vec4 u_ib;',
     'uniform float u_dmax;',
+    'uniform float u_face;',   /* 1 while the sheet's printed side faces the viewer */
     'const vec3 LIGHT = vec3(-0.6139, -0.7894, 0.0000);',  /* low light, from the top left */
     'void main(){',
     /* the sheet is the back of the paper that has turned: white, and never
        clipped — a folded sheet is bigger than the page it came from, so it
        hangs over the page's edge instead of stopping at it */
     '  if (v_dd < -0.5) discard;',
+    /* while the sheet is still on its way over we are looking at its printed
+       face: that is the page itself, so it carries the page's own image, only
+       darkened as it leans away from the light */
+    '  if (u_face > 0.5) {',
+    '    vec3 fc = texture2D(u_tex, v_uv).rgb;',
+    '    float lean = clamp(1.0 - abs(v_dd) / max(u_dmax * 1.4, 1.0), 0.0, 1.0);',
+    '    gl_FragColor = vec4(fc * mix(0.80, 1.0, lean * 0.55), 1.0);',
+    '    return;',
+    '  }',
     /* the back of the sheet is blank paper: white, opaque, with the faintest
        shading — a hair darker where it meets the crease, then flat */
     '  float d = max(v_dd, 0.0);',
@@ -175,7 +185,7 @@
       face: this.gl.getAttribLocation(this.prog, 'a_face')
     };
     this.u = {};
-    ['u_book', 'u_left', 'u_rot', 'u_D', 'u_size', 'u_pad', 'u_tex', 'u_hasTex', 'u_paperA', 'u_R', 'u_RW', 'u_rn', 'u_corner', 'u_rc', 'u_ib', 'u_dmax'].forEach(function (n) { this.u[n] = this.gl.getUniformLocation(this.prog, n); }, this);
+    ['u_book', 'u_left', 'u_rot', 'u_D', 'u_size', 'u_pad', 'u_tex', 'u_hasTex', 'u_paperA', 'u_R', 'u_RW', 'u_rn', 'u_corner', 'u_rc', 'u_ib', 'u_dmax', 'u_face'].forEach(function (n) { this.u[n] = this.gl.getUniformLocation(this.prog, n); }, this);
     this.sa = { p: this.gl.getAttribLocation(this.sprog, 'a_p'), g: this.gl.getAttribLocation(this.sprog, 'a_g') };
     this.su = {};
     ['u_book', 'u_rect', 'u_a', 'u_col', 'u_stops'].forEach(function (n) { this.su[n] = this.gl.getUniformLocation(this.sprog, n); }, this);
@@ -322,7 +332,17 @@
       if (cvv > vMx) vMx = cvv;
       if (cvv < vMn) vMn = cvv;
     }
-    cs = useF ? FD.cs0 : (vMn + (vMx - vMn) * t);
+    if (useF) {
+      /* while the finger holds, the crease stays where the drag put it; once
+         the finger is gone the crease keeps sweeping to the far edge, so the
+         sheet finishes its turn instead of freezing and snapping */
+      var f0 = (typeof FD.t0 === 'number') ? FD.t0 : 0;
+      cs = (t > f0 + 1e-4 && f0 < 0.999) ? (FD.cs0 + (vMn - FD.cs0) * ((t - f0) / (1 - f0))) : FD.cs0;
+      var th0 = (typeof FD.th === 'number') ? FD.th : Math.PI;
+      FD.th = Math.max(th0, Math.PI * (0.5 + 0.5 * Math.min(1, t / 0.85)));
+    } else {
+      cs = vMn + (vMx - vMn) * t;
+    }
     var fcx = fNX * cs, fcy = fNY * cs;
     if (dir > 0) {
       var cur = this.visible(this.page), nxt = this.visible(this.step(1));
@@ -413,20 +433,29 @@
       lo.push(vl); hi.push(vh);
     }
     var arr = this.mesh, n = 0;
-    var gx = [], gy = [], gz = [], gp = [];
+    var gx = [], gy = [], gz = [], gp = [], qx = [], qy = [];
+    /* the fold angle: 0 leaves the paper flat on the page, PI folds it right
+       over. In between the paper stands up off the page and, seen from the
+       front, shrinks to the thin strip the reference shows while the sheet is
+       still on its way over. */
+    var th = (this.fold && typeof this.fold.th === 'number') ? this.fold.th : Math.PI;
+    var cth = Math.cos(th), sth = Math.sin(th);
+    window.__dbgFold = { th: +th.toFixed(3), cs: +cs.toFixed(1), has: !!this.fold, t: +t.toFixed(3) };
     for (i = 0; i <= M; i++) {
       var uuu = uMin + usp * (i / M);
       var v0 = Math.max(cs, lo[i]), v1 = Math.min(vMax + ov, hi[i]);
       if (v1 < v0) v1 = v0;
-      gx.push([]); gy.push([]); gz.push([]); gp.push([]);
+      gx.push([]); gy.push([]); gz.push([]); gp.push([]); qx.push([]); qy.push([]);
       for (j = 0; j <= K; j++) {
         var vv = v0 + (v1 - v0) * (j / K);
         var dd = vv - cs;                        /* paper distance from the crease */
         var Xp = uuu * tX + vv * nX, Yp = uuu * tY + vv * nY;
-        /* the sheet is the paper that has turned, folded back over the crease:
-           its material stays on the page, its place is the mirror image, so it
-           lies on top of the page and its free edge lands under the finger */
-        var mx = Xp - 2 * dd * nX, my = Yp - 2 * dd * nY;
+        /* the sheet is the paper that has turned, swung about the crease by th:
+           at th = PI it lies mirrored on top of the page, its free edge under
+           the finger; at th = PI/2 it stands straight up out of the page. */
+        var mx = Xp + dd * (cth - 1) * nX, my = Yp + dd * (cth - 1) * nY;
+        var mz = dd * sth;
+        qx[i].push(Xp); qy[i].push(Yp);           /* where the paper sits on the page */
         gx[i].push(mx); gy[i].push(my);
         var fr = dd / Math.max(1, vMax - cs);
         /* the free edge is a rolled lip, not a cut line: the last stretch of
@@ -435,7 +464,9 @@
         var lip = Math.sin(Math.min(1, roll) * Math.PI * 0.5);
         var bx2 = mx + lip * 14 * nX, by2 = my + lip * 14 * nY;
         gx[i].push(bx2); gy[i].push(by2);
-        gz[i].push(24 * Math.pow(fr, 2.2) + 40 * lip * lip); gp[i].push(dd);
+        qx[i].push(Xp + lip * 14 * nX); qy[i].push(Yp + lip * 14 * nY);
+        gz[i].push(mz + (24 * Math.pow(fr, 2.2) + 40 * lip * lip) * Math.max(0.15, Math.abs(sth)));
+        gp[i].push(dd);
       }
     }
     for (i = 0; i < M; i++) {
@@ -443,7 +474,7 @@
         var quad = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]];
         for (k = 0; k < 6; k++) {
           var cq = quad[k][0], rw = quad[k][1];
-          arr[n++] = gx[cq][rw]; arr[n++] = gy[cq][rw];     /* material uv */
+          arr[n++] = qx[cq][rw]; arr[n++] = qy[cq][rw];     /* material uv */
           arr[n++] = gx[cq][rw]; arr[n++] = gy[cq][rw];     /* page position */
           arr[n++] = gz[cq][rw];                            /* lift */
           arr[n++] = gp[cq][rw];
@@ -487,6 +518,7 @@
     gl.uniform2f(this.u.u_rn, -nX, -nY);
     gl.uniform1f(this.u.u_RW, pw * 0.085);
     gl.uniform1f(this.u.u_dmax, Math.max(1, vMax - cs));
+    gl.uniform1f(this.u.u_face, (this.fold && Math.cos(this.fold.th || Math.PI) > 0.12) ? 1 : 0);
     /* the roll faces the turned paper */
     gl.uniform2f(this.u.u_rn, -nX, -nY);
     void R;
@@ -507,8 +539,10 @@
 
   /* the crease handed in by the drag: normal (the way the finger travelled)
      and the offsets the crease starts and ends at, along that normal */
-  GL.prototype.setFold = function (nx, ny, cs0, csEnd) {
-    this.fold = { nx: nx, ny: ny, cs0: cs0, csEnd: csEnd };
+  GL.prototype.setFold = function (nx, ny, cs0, csEnd, th, t0) {
+    this.fold = { nx: nx, ny: ny, cs0: cs0, csEnd: csEnd,
+                  th: (typeof th === 'number' ? th : Math.PI),
+                  t0: (typeof t0 === 'number' ? t0 : 0) };
   };
 
   /* a band that follows the bowed fold line. o0..o1 are offsets measured

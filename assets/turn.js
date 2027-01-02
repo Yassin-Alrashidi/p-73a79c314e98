@@ -381,7 +381,12 @@
          has turned is exactly as wide as the drag */
       var cs = cs0 - len / 2;
       t = clamp(Math.abs(dx) / Math.max(1, w), 0, 1);
-      if (this.setFold) this.setFold(nx, ny, cs, cs);
+      /* the sheet has to stand up before it can lie down: at the start of the
+         drag the turned paper is nearly edge-on, which is the thin strip the
+         reference shows, widening as it goes over and closing again as it
+         comes down flat */
+      var th = Math.PI * (0.5 + 0.5 * clamp(t / 0.85, 0, 1));
+      if (this.setFold) this.setFold(nx, ny, cs, cs, th, t);
     }
     return t;
   };
